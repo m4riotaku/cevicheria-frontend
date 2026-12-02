@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/big-shoulders-display/700";
+@import "@fontsource/big-shoulders-display/800";
+@import "@fontsource/big-shoulders-display/900";
+
+/* Cevichavo — "chicha en azul".
+   Carcasa cobalto, fondo sal marina, tintas fluorescentes como estados. */
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Big Shoulders Display", "Figtree Variable", sans-serif;
+
+  --color-abyss: #061a45;
+  --color-abyss-2: #0a2560;
+  --color-cobalt: #1a47c8;
+  --color-cobalt-600: #143aa6;
+  --color-cobalt-50: #e8eefc;
+  --color-cobalt-100: #d3def9;
+
+  --color-ground: #f1f4fa;
+  --color-surface: #ffffff;
+  --color-ink: #0b1838;
+  --color-ink-2: #3d4c70;
+  --color-ink-3: #66759a;
+  --color-line: #d8e0ef;
+  --color-line-2: #e7ecf6;
+
+  /* Tintas chicha */
+  --color-limon: #c9f23e;
+  --color-limon-bg: #ecfbc0;
+  --color-limon-ink: #375200;
+  --color-aji: #ff8a1f;
+  --color-aji-bg: #ffead4;
+  --color-aji-ink: #8a3900;
+  --color-chicha: #ff3d8b;
+  --color-chicha-bg: #ffe1ed;
+  --color-chicha-ink: #9a0c4a;
+  --color-cian: #35c8ff;
+  --color-cian-bg: #d9f4ff;
+  --color-cian-ink: #00577d;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-raise: 0 1px 2px rgb(11 24 56 / 0.06), 0 6px 18px -8px rgb(11 24 56 / 0.18);
+  --shadow-pop: 0 2px 6px rgb(11 24 56 / 0.08), 0 18px 48px -16px rgb(6 26 69 / 0.35);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ground text-ink font-sans antialiased;
+    font-feature-settings: "ss01";
+  }
+  ::selection {
+    background: var(--color-limon);
+    color: var(--color-abyss);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+  input,
+  select,
+  textarea {
+    caret-color: var(--color-cobalt);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #b8c5e0 transparent;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* Banda chicha: la firma visual. Número de pedido en condensada sobre franja fluorescente. */
+  .chicha-band {
+    font-family: var(--font-display);
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+  .press {
+    transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease,
+      color 160ms ease, box-shadow 160ms ease;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
