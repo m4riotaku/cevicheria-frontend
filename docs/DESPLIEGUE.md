@@ -97,3 +97,21 @@ npm run dev            # http://localhost:5173, /api → VPS (sin CORS gracias a
 ```
 
 Para usar un backend local, crear `.env.local` con `API_PROXY_TARGET=http://localhost:2250`.
+
+## Cambios recomendados en el backend (separación de funciones y datos personales)
+
+El frontend ya separa los roles: el SUPERADMIN solo ve la **Consola de plataforma** (registrar cevicherías y dueños,
+suspender negocios, catálogo de permisos) y no puede tomar pedidos, cobrar, cambiar precios ni ver ventas.
+Pero la API todavía lo permite, así que la protección real tiene que estar en el backend:
+
+1. **`UsersAccessService.isBusinessOwner`** devuelve `true` para cualquier SUPERADMIN, y por eso pasa todos los
+   controles de pedidos, caja y precios. Lo recomendable es que el SUPERADMIN solo pase en las operaciones de
+   plataforma (crear negocios, vincular dueños, catálogo de permisos) y no en las operaciones de un negocio.
+2. **Consentimiento:** hoy la aceptación de términos y privacidad se guarda en el navegador (`localStorage`). Hace
+   falta una tabla, por ejemplo `user_consent (user_id, document, version, accepted_at, ip)`, con un `POST /auth/consent`,
+   para tener prueba de la aceptación.
+3. **Auditoría:** el requerimiento "Registro y consulta de operaciones" necesita un `GET /audit` (usuario, acción,
+   registro, fecha y valores antes y después).
+4. **Fechas en las vistas** (`createdAt` en pedidos, pagos, cuentas y comprobantes) para los reportes por período y
+   para la fecha de emisión en la boleta.
+5. **`GET /businesses`** debería devolver solo los negocios del usuario (salvo SUPERADMIN).

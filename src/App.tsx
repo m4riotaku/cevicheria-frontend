@@ -1,11 +1,14 @@
-import { lazy, type ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, useState, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession, type Permission } from './lib/session'
 import { Spinner } from './components/ui'
 import AppShell from './layout/AppShell'
 import { homeFor } from './layout/nav'
 import Login from './pages/Login'
 import SelectScope from './pages/SelectScope'
+import { Privacidad, Terminos } from './pages/Legal'
+import ConsentGate, { hasConsent } from './components/Consent'
+import Plataforma from './pages/Plataforma'
 
 const Resumen = lazy(() => import('./pages/Resumen'))
 const Salon = lazy(() => import('./pages/Salon'))
@@ -41,10 +44,29 @@ function Home() {
 
 export default function App() {
   const s = useSession()
+  const [, setAccepted] = useState(0)
+  const loc = useLocation()
+  if (loc.pathname === '/terminos' || loc.pathname === '/privacidad') {
+    return (
+      <Routes>
+        <Route path="/terminos" element={<Terminos />} />
+        <Route path="/privacidad" element={<Privacidad />} />
+      </Routes>
+    )
+  }
   if (!s.token) {
     return (
       <Routes>
         <Route path="*" element={<Login />} />
+      </Routes>
+    )
+  }
+  if (s.userLoading) return <Spinner label="Cargando tu cuenta" />
+  if (s.user && !hasConsent(s.user.id)) return <ConsentGate onAccept={() => setAccepted((n) => n + 1)} />
+  if (s.isSuperAdmin) {
+    return (
+      <Routes>
+        <Route path="*" element={<Plataforma />} />
       </Routes>
     )
   }

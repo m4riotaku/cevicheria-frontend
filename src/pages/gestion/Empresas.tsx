@@ -1,81 +1,58 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Check, Plus, Wand2, X } from 'lucide-react'
+import { Building2, Check, Wand2, X } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope, useSession } from '../../lib/session'
 import { prepareBranch } from '../../lib/setup'
-import type { Branch, Business } from '../../lib/types'
+import type { Branch } from '../../lib/types'
 import { Badge, Button, Dialog, PageHeader, Panel, Spinner, Table } from '../../components/ui'
-import CreateBusiness from '../../components/CreateBusiness'
 
 export default function Empresas() {
-  const s = useSession()
   const { b, br, business, branch } = useScope()
-  const [creating, setCreating] = useState(false)
   const [preparing, setPreparing] = useState(false)
-  const list = useQuery({
-    queryKey: ['businesses-admin'],
-    queryFn: async () => {
-      const bs = await api.get<Business[]>('/businesses')
-      return Promise.all(bs.map(async (x) => ({ business: x, branches: await api.get<Branch[]>('/branches', { businessId: x.id }).catch(() => [] as Branch[]) })))
-    },
-    enabled: s.isSuperAdmin,
-  })
+  const branches = useQuery({ queryKey: ['my-branches', b], queryFn: () => api.get<Branch[]>('/branches', { businessId: b }) })
 
   return (
     <>
       <PageHeader
-        title="Empresas y locales"
-        description="Cada cevichería maneja sus propios datos y puede tener uno o varios locales."
+        title="Mi negocio"
+        description="Datos de tu cevichería y sus locales. Para registrar otra cevichería, contacta al administrador de la plataforma."
         actions={
-          <>
-            <Button variant="secondary" icon={<Wand2 className="size-4" />} onClick={() => setPreparing(true)}>
-              Preparar este local
-            </Button>
-            {s.isSuperAdmin && (
-              <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-                Nueva cevichería
-              </Button>
-            )}
-          </>
+          <Button icon={<Wand2 className="size-4" />} onClick={() => setPreparing(true)}>
+            Preparar este local
+          </Button>
         }
       />
-      <Panel title="Negocio actual" className="mb-6">
+      <Panel title="Cevichería" className="mb-6">
         <dl className="grid gap-4 text-sm sm:grid-cols-4">
           <Item label="Nombre comercial" value={business.name} />
           <Item label="Razón social" value={business.legalName ?? '—'} />
           <Item label="RUC" value={business.ruc ?? '—'} />
-          <Item label="Local" value={`${branch.name}${branch.district ? ` · ${branch.district}` : ''}`} />
+          <Item label="Local actual" value={`${branch.name}${branch.district ? ` · ${branch.district}` : ''}`} />
         </dl>
       </Panel>
-      {s.isSuperAdmin ? (
-        <Panel title={`Todas las cevicherías · ${list.data?.length ?? 0}`} bodyClass="p-0">
-          {list.isLoading ? (
-            <Spinner />
-          ) : (
-            <Table head={['Cevichería', 'RUC', 'Locales', 'Estado']}>
-              {(list.data ?? []).map(({ business: x, branches }) => (
-                <tr key={x.id} className={x.id === b ? 'bg-cobalt-50/60' : ''}>
-                  <td>
-                    <span className="flex items-center gap-2 font-semibold">
-                      <Building2 className="size-4 text-cobalt" /> {x.name}
-                    </span>
-                    <span className="text-xs text-ink-3">{x.legalName}</span>
-                  </td>
-                  <td className="num text-ink-2">{x.ruc ?? '—'}</td>
-                  <td className="text-ink-2">{branches.map((y) => y.name).join(', ') || '—'}</td>
-                  <td>
-                    <Badge tone={x.active ? 'limon' : 'neutral'}>{x.active ? 'Activa' : 'Inactiva'}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </Panel>
-      ) : (
-        <p className="text-sm text-ink-3">Solo un superadministrador puede registrar nuevas cevicherías.</p>
-      )}
-      <CreateBusiness open={creating} onClose={() => setCreating(false)} onCreated={() => list.refetch()} />
+      <Panel title="Locales" bodyClass="p-0">
+        {branches.isLoading ? (
+          <Spinner />
+        ) : (
+          <Table head={['Local', 'Dirección', 'Canales', 'Estado']}>
+            {(branches.data ?? []).map((x) => (
+              <tr key={x.id} className={x.id === br ? 'bg-cobalt-50/60' : ''}>
+                <td className="font-semibold">
+                  <span className="flex items-center gap-2">
+                    <Building2 className="size-4 text-cobalt" /> {x.name}
+                  </span>
+                </td>
+                <td className="text-ink-2">{[x.address, x.district].filter(Boolean).join(', ') || '—'}</td>
+                <td className="text-ink-2">{[x.dineInEnabled && 'Mesa', x.takeoutEnabled && 'Llevar', x.deliveryEnabled && 'Delivery'].filter(Boolean).join(' · ')}</td>
+                <td>
+                  <Badge tone={x.active ? 'cian' : 'neutral'}>{x.active ? 'Activo' : 'Inactivo'}</Badge>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
       <PrepareDialog open={preparing} onClose={() => setPreparing(false)} b={b} br={br} />
     </>
   )

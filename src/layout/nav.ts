@@ -34,7 +34,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/gestion/inventario', label: 'Inventario', icon: Package, admin: true },
       { to: '/gestion/personal', label: 'Personal y accesos', icon: Users, admin: true },
       { to: '/gestion/caja', label: 'Cajas y series', icon: FileText, admin: true },
-      { to: '/gestion/empresas', label: 'Empresas y locales', icon: Building2, admin: true },
+      { to: '/gestion/empresas', label: 'Mi negocio', icon: Building2, admin: true },
     ],
   },
 ]

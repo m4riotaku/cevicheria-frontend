@@ -43,6 +43,7 @@ El menú se arma con los permisos reales del backend (`GET /auth/access`), por n
 
 | Rol | Permisos | Pantallas |
 |---|---|---|
+| Superadministrador | plataforma | Consola de plataforma: registra cevicherías y dueños, suspende negocios y mantiene el catálogo de permisos. **No opera ni ve ventas.** |
 | Administrador o dueño | todos | Resumen, operación completa, reportes y gestión |
 | Mozo | PEDIDOS, MESAS | Salón, Pedidos, Delivery |
 | Cajero | COBRAR, FACTURAR, CAJA | Pedidos, Caja, Comprobantes |
@@ -65,13 +66,19 @@ En **Gestión → Personal y accesos**:
 
 ## Varias empresas
 
-Un superadministrador crea cada cevichería en **Empresas y locales → Nueva cevichería**. Con "Preparar el local" y
-"Cargar carta base", el local queda listo para vender:
+El superadministrador registra cada cevichería y su dueño (cuenta nueva o un usuario existente; un mismo dueño puede
+tener varias, y así ve el comparativo de empresas en Reportes). Después, **el dueño** entra con su cuenta y usa
+"Mi negocio → Preparar este local" y "Carta y precios → Cargar carta base". Con eso el local queda listo para vender:
 
 - un empleado responsable;
 - almacén, áreas de preparación y mesas;
 - cuentas de cobro, caja y series de comprobantes;
 - 10 platos con receta y stock inicial (registrado como compra confirmada, que es como el backend crea los saldos).
+
+## Legal
+
+- `/terminos` y `/privacidad`: documentos base, con referencia a la Ley N.° 29733 y su Reglamento (D.S. 016-2024-JUS) y a la Ley N.° 30096. Cada usuario los acepta en su primer ingreso.
+- Hay avisos de datos personales donde se piden datos de clientes (delivery y comprobante).
 
 ## Notas del backend que afectan al frontend
 

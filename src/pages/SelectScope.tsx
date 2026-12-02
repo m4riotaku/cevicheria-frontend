@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { ArrowRight, Building2, LogOut, MapPin, Plus } from 'lucide-react'
+import { ArrowRight, Building2, LogOut, MapPin } from 'lucide-react'
 import { api } from '../lib/api'
 import { hasAccess, PERMISSIONS, useSession } from '../lib/session'
 import type { Branch, Business } from '../lib/types'
 import { Button, Empty, ErrorNote, Spinner } from '../components/ui'
 import Logo from '../components/Logo'
 import { initials } from '../lib/format'
-import CreateBusiness from '../components/CreateBusiness'
 import { SeaBand, WaveRule } from '../components/Sea'
 
 interface Option {
@@ -25,7 +24,6 @@ async function memberOf(businessId: number, branchId: number) {
 
 export default function SelectScope() {
   const s = useSession()
-  const [creating, setCreating] = useState(false)
 
   const q = useQuery({
     queryKey: ['scope-options', s.user?.id, s.isSuperAdmin],
@@ -35,7 +33,6 @@ export default function SelectScope() {
       const withBranches = await Promise.all(
         businesses.map(async (b) => ({ business: b, branches: await api.get<Branch[]>('/branches/active', { businessId: b.id }).catch(() => [] as Branch[]) })),
       )
-      if (s.isSuperAdmin) return withBranches
       const checked = await Promise.all(
         withBranches.map(async (o) => ({
           business: o.business,
@@ -74,11 +71,6 @@ export default function SelectScope() {
               Hola{ s.user?.userName ? `, ${s.user.userName}` : ''}. Elige la cevichería y el local. Solo ves los que tienes asignados.
             </p>
           </div>
-          {s.isSuperAdmin && (
-            <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-              Nueva cevichería
-            </Button>
-          )}
         </div>
 
         {q.isLoading || s.userLoading ? (
@@ -88,9 +80,7 @@ export default function SelectScope() {
         ) : options.length === 0 ? (
           <div className="rounded-lg border border-line bg-surface">
             <Empty icon={<Building2 className="size-5" />} title="Tu cuenta aún no tiene un local asignado">
-              {s.isSuperAdmin
-                ? 'Crea la primera cevichería con su local para empezar.'
-                : 'Pide al administrador del negocio que te asigne un rol en un local.'}
+              Pide al dueño de tu cevichería que te asigne un rol en un local.
             </Empty>
           </div>
         ) : (
@@ -142,7 +132,6 @@ export default function SelectScope() {
         )}
       </main>
       <SeaBand tone="light" className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-28" />
-      <CreateBusiness open={creating} onClose={() => setCreating(false)} onCreated={() => q.refetch()} />
     </div>
   )
 }

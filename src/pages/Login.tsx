@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { ApiError, errorMessage } from '../lib/api'
 import { Button, ErrorNote, Field, Input, OrderTag } from '../components/ui'
@@ -136,6 +137,11 @@ export default function Login() {
             </Button>
           </form>
           <p className="mt-8 text-sm text-ink-3">¿Olvidaste tu contraseña? Pídele al administrador del negocio que la restablezca.</p>
+          <p className="mt-4 text-xs text-ink-3">
+            Al ingresar aceptas los{' '}
+            <Link to="/terminos" className="font-semibold text-cobalt hover:underline">Términos de uso</Link> y la{' '}
+            <Link to="/privacidad" className="font-semibold text-cobalt hover:underline">Política de privacidad</Link> (Ley N.° 29733).
+          </p>
         </div>
       </section>
     </div>

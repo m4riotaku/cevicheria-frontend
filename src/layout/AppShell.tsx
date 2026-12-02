@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bell, ChevronsUpDown, LogOut, Menu, X } from 'lucide-react'
 import { useSession, roleLabel } from '../lib/session'
@@ -120,6 +120,10 @@ function Rail({ onClose }: { onClose?: () => void }) {
         </p>
         <p className="mt-1.5 flex items-center gap-1.5">
           <PeruFlag /> Hecho en Tarapoto, Perú
+        </p>
+        <p className="mt-1.5">
+          <Link to="/terminos" className="hover:text-white hover:underline">Términos</Link> ·{' '}
+          <Link to="/privacidad" className="hover:text-white hover:underline">Privacidad</Link>
         </p>
         <SeaBand className="absolute inset-x-0 bottom-0 h-8" />
       </div>

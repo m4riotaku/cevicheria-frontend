@@ -510,6 +510,9 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
           </Field>
           <Field label="Dirección (opcional)">{(id) => <Input id={id} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
         </div>
+        <p className="text-xs text-ink-3">
+          Los datos del cliente son opcionales en boleta y solo se usan para emitir el comprobante (Ley N.° 29733).
+        </p>
         {!business.ruc && <p className="text-sm text-aji-ink">El negocio no tiene RUC registrado; el comprobante saldrá sin RUC del emisor.</p>}
         {invalid && <p className="text-sm text-aji-ink">{invalid}</p>}
         <Button size="lg" icon={<FileCheck2 className="size-4.5" />} onClick={emit} loading={busy} disabled={!sid || !!invalid}>

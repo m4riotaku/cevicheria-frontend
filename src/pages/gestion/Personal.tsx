@@ -3,7 +3,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, ShieldCheck, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../lib/api'
-import { PERMISSIONS, useScope, useSession } from '../../lib/session'
+import { PERMISSIONS, useScope } from '../../lib/session'
 import { useAction, useEmployees } from '../../lib/queries'
 import type { CatalogEntry, Employee, SecurityRole, UserBusiness, UserRole } from '../../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
@@ -22,7 +22,6 @@ const PERM_LABEL: Record<string, string> = {
 
 export default function Personal() {
   const { b, br } = useScope()
-  const s = useSession()
   const qc = useQueryClient()
   const employees = useEmployees()
   const allEmployees = useQuery({ queryKey: ['all-employees', b], queryFn: () => api.get<Employee[]>(`/businesses/${b}/employees`) })
@@ -40,13 +39,7 @@ export default function Personal() {
   async function seedRoles() {
     setSeeding(true)
     try {
-      let cat = catalog.data ?? []
-      for (const code of PERMISSIONS) {
-        if (!cat.some((c) => c.code === code) && s.isSuperAdmin) {
-          const c = await api.post<CatalogEntry>('/security/permissions', { code, description: PERM_LABEL[code] })
-          cat = [...cat, c]
-        }
-      }
+      const cat = catalog.data ?? []
       for (const base of BASE_ROLES) {
         let role = (roles.data ?? []).find((r) => r.name.toLowerCase() === base.name.toLowerCase())
         if (!role) role = await api.post<SecurityRole>(`/businesses/${b}/roles`, { name: base.name, active: true })
@@ -188,7 +181,7 @@ export default function Personal() {
           )}
           {catalog.data && PERMISSIONS.some((p) => !catalog.data!.some((c) => c.code === p)) && (
             <p className="border-t border-line-2 px-5 py-3 text-sm text-aji-ink">
-              Faltan permisos en el catálogo del sistema ({PERMISSIONS.filter((p) => !catalog.data!.some((c) => c.code === p)).join(', ')}). {s.isSuperAdmin ? 'El botón de roles base los crea.' : 'Pide a un superadministrador que los registre.'}
+              Faltan permisos en el catálogo del sistema ({PERMISSIONS.filter((p) => !catalog.data!.some((c) => c.code === p)).join(', ')}). Pide al administrador de la plataforma que los registre.
             </p>
           )}
         </Panel>

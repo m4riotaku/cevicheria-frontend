@@ -116,7 +116,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   })
 
   const perms = useMemo(() => access.data?.perms ?? new Set<Permission>(), [access.data])
-  const isAdmin = isSuperAdmin || !!access.data?.businessAdmin
+  // El superadministrador administra la plataforma, no opera negocios.
+  const isAdmin = !isSuperAdmin && !!access.data?.businessAdmin
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -158,7 +159,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     isAdmin,
     isSuperAdmin,
     role: roleFromPerms(perms, isAdmin),
-    can: (p) => isAdmin || perms.has(p),
+    can: (p) => !isSuperAdmin && (isAdmin || perms.has(p)),
     login,
     logout,
     setScope,

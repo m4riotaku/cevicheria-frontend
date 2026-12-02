@@ -132,6 +132,11 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
             </Select>
           )}
         </Field>
+        {channel !== 'MESA' && (
+          <p className="text-xs text-ink-3">
+            Pide solo los datos necesarios para entregar el pedido. Se usan para esta atención (Ley N.° 29733).
+          </p>
+        )}
         <Field label="Notas">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alergias, cumpleaños, etc." />}</Field>
       </div>
     </Dialog>
