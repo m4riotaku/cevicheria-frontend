@@ -129,6 +129,59 @@
 .fish-swim { animation: fish-swim 26s linear infinite; }
 .fish-bob { animation: fish-bob 1.1s ease-in-out infinite; }
 
+/* Tablas en celular: cada fila es una tarjeta con etiquetas */
+@media (max-width: 767px) {
+  .rtable thead {
+    display: none;
+  }
+  .rtable,
+  .rtable tbody,
+  .rtable tr,
+  .rtable td {
+    display: block;
+    width: 100%;
+  }
+  .rtable tbody {
+    padding: 12px;
+  }
+  .rtable tr {
+    border-radius: var(--radius-md);
+    background: var(--color-ground);
+    padding: 6px 14px;
+  }
+  .rtable tr + tr {
+    margin-top: 10px;
+  }
+  .rtable td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+    text-align: right;
+  }
+  .rtable td + td {
+    border-top: 1px dashed var(--color-line);
+  }
+  .rtable td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+    font-family: var(--font-sans);
+    text-align: left;
+  }
+  .rtable td[data-label='']::before {
+    display: none;
+  }
+  .rtable td[data-label=''] {
+    justify-content: flex-end;
+  }
+}
+
 @media print {
   body {
     background: #fff;

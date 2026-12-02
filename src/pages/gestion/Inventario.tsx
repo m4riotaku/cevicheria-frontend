@@ -6,7 +6,7 @@ import { useScope } from '../../lib/session'
 import { useAction } from '../../lib/queries'
 import { stockIn } from '../../lib/setup'
 import type { Ingredient, InventoryBalance, Warehouse } from '../../lib/types'
-import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
+import { Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
 import { num, soles } from '../../lib/format'
 
 export default function Inventario() {
@@ -15,6 +15,7 @@ export default function Inventario() {
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
   const list = [...(balances.data ?? [])].sort((x, y) => Number(x.quantity) - Number(y.quantity))
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
+  const maxQty = Math.max(1, ...list.map((x) => Number(x.quantity)))
   const value = list.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
 
   return (
@@ -40,10 +41,9 @@ export default function Inventario() {
         ) : !list.length ? (
           <Empty title="Sin existencias registradas">Registra un ingreso para que los platos con receta se puedan vender.</Empty>
         ) : (
-          <Table head={['Insumo', 'Almacén', 'Cantidad', 'Mínimo', 'Costo prom.', 'Estado']}>
+          <Table head={['Insumo', 'Almacén', 'Cantidad', 'Mínimo', 'Costo prom.', 'Suficiencia']}>
             {list.map((x) => {
               const q = Number(x.quantity)
-              const state = q <= 0 ? 'chicha' : q <= Number(x.minimumStock) ? 'aji' : 'limon'
               return (
                 <tr key={x.id}>
                   <td className="font-semibold">{x.ingredient.name}</td>
@@ -53,8 +53,8 @@ export default function Inventario() {
                   </td>
                   <td className="num text-ink-2">{num(x.minimumStock)}</td>
                   <td className="num">{soles(x.averageCost)}</td>
-                  <td>
-                    <Badge tone={state}>{state === 'chicha' ? 'Agotado' : state === 'aji' ? 'Bajo' : 'Suficiente'}</Badge>
+                  <td className="w-[280px]">
+                    <StockBar qty={q} min={Number(x.minimumStock)} reference={maxQty} />
                   </td>
                 </tr>
               )
@@ -64,6 +64,27 @@ export default function Inventario() {
       </Panel>
       <StockDialog open={open} onClose={() => setOpen(false)} />
     </>
+  )
+}
+
+/**
+ * Barra de suficiencia: el ancho es el stock frente al nivel cómodo (3 × mínimo, o el mayor stock si no hay mínimo)
+ * y el color pasa de rojo (agotado o bajo el mínimo) a amarillo (hasta 2 × mínimo) y verde (suficiente).
+ */
+function StockBar({ qty, min, reference }: { qty: number; min: number; reference: number }) {
+  const target = min > 0 ? min * 3 : reference
+  const pct = Math.max(0, Math.min(1, qty / target))
+  const level = qty <= 0 || (min > 0 && qty <= min) ? 'red' : min > 0 ? (qty <= min * 2 ? 'yellow' : 'green') : pct < 0.2 ? 'red' : pct < 0.45 ? 'yellow' : 'green'
+  const color = { red: 'bg-chicha', yellow: 'bg-[#f5b800]', green: 'bg-[#22b45a]' }[level]
+  const label = { red: qty <= 0 ? 'Agotado' : 'Bajo el mínimo', yellow: 'Por reponer', green: 'Suficiente' }[level]
+  const ink = { red: 'text-chicha-ink', yellow: 'text-[#7a5600]', green: 'text-[#13703a]' }[level]
+  return (
+    <div className="flex w-full max-w-[280px] items-center gap-3" title={`${Math.round(pct * 100)}% del nivel cómodo`}>
+      <div className="h-2.5 min-w-[110px] flex-1 overflow-hidden rounded-full bg-line-2" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)} aria-label={label}>
+        <div className={`h-full origin-left rounded-full transition-[transform,background-color] duration-300 ${color}`} style={{ transform: `scaleX(${Math.max(pct, qty > 0 ? 0.04 : 0)})` }} />
+      </div>
+      <span className={`w-[92px] shrink-0 text-left text-xs font-bold ${ink}`}>{label}</span>
+    </div>
   )
 }
 

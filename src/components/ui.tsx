@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { X, Loader2, Fish } from 'lucide-react'
 import { WaveRule } from './Sea'
 import {
-  forwardRef, useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+  Children, cloneElement, forwardRef, isValidElement, useEffect, useId, type ReactElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -158,7 +158,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Panel({ title, actions, children, className, bodyClass }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClass?: string }) {
   return (
-    <section className={cx('rounded-lg border border-line bg-surface', className)}>
+    <section className={cx('min-w-0 rounded-lg border border-line bg-surface', className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-line-2 px-5 py-3.5">
           {typeof title === 'string' ? <h2 className="text-[15px] font-bold text-ink">{title}</h2> : title}
@@ -291,11 +291,24 @@ export function Dialog({ open, onClose, title, children, footer, width = 'max-w-
   )
 }
 
-/* ---------- Tabla simple ---------- */
+/* ---------- Tabla (mobile first: en celular cada fila es una tarjeta) ---------- */
+function labelCells(children: ReactNode, head: ReactNode[]) {
+  return Children.map(children, (row) => {
+    if (!isValidElement<{ children?: ReactNode }>(row)) return row
+    let i = 0
+    const cells = Children.map(row.props.children, (cell) => {
+      if (!isValidElement(cell)) return cell
+      const h = head[i++]
+      return cloneElement(cell as ReactElement<Record<string, unknown>>, { 'data-label': typeof h === 'string' ? h : '' })
+    })
+    return cloneElement(row, {}, cells)
+  })
+}
+
 export function Table({ head, children, className, compact }: { head: ReactNode[]; children: ReactNode; className?: string; compact?: boolean }) {
   return (
-    <div className={cx('overflow-x-auto', className)}>
-      <table className={cx('w-full border-collapse text-left text-[14px]', !compact && 'min-w-[560px]')}>
+    <div className={cx('md:overflow-x-auto', className)}>
+      <table className={cx('rtable w-full border-collapse text-left text-[14px]', !compact && 'md:min-w-[560px]')}>
         <thead>
           <tr className="border-b border-line text-xs font-bold tracking-wide text-ink-3 uppercase">
             {head.map((h, i) => (
@@ -305,8 +318,8 @@ export function Table({ head, children, className, compact }: { head: ReactNode[
             ))}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-b [&>tr]:border-line-2 [&>tr:last-child]:border-0 [&_td]:px-3 [&_td]:py-3 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5">
-          {children}
+        <tbody className="md:[&>tr]:border-b md:[&>tr]:border-line-2 md:[&>tr:last-child]:border-0 md:[&_td]:px-3 md:[&_td]:py-3 md:[&_td:first-child]:pl-5 md:[&_td:last-child]:pr-5">
+          {labelCells(children, head)}
         </tbody>
       </table>
     </div>

@@ -90,4 +90,4 @@ src/
                 comprobantes, boleta, delivery, reportes y gestión/*
 ```
 
-Diseño: ver `DESIGN.md`.
+Diseño: ver `DESIGN.md`. Despliegue y CORS: ver `docs/DESPLIEGUE.md`.

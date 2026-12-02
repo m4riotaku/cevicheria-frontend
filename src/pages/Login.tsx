@@ -36,8 +36,29 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      {/* Lado marca */}
+    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.1fr_1fr]">
+      {/* Marca en celular y tablet: cabecera con mar */}
+      <section className="relative overflow-hidden bg-abyss px-5 pt-7 pb-20 text-white sm:px-10 lg:hidden">
+        <Logo light width={190} />
+        <h1 className="mt-7 font-display text-[clamp(44px,13vw,72px)] leading-[0.88] font-black uppercase">
+          De la mesa
+          <br />a la <span className="text-celeste">boleta</span>
+        </h1>
+        <p className="mt-3 max-w-[40ch] text-white/75">Pedidos, cocina, caja y reportes de tu cevichería en un solo lugar.</p>
+        <div className="mt-5 flex flex-wrap gap-2" aria-hidden>
+          {TICKETS.map((t) => (
+            <span key={t.n} className="flex items-center gap-2 rounded-md bg-white/10 py-1 pr-2.5 pl-1 text-xs font-semibold text-white/85">
+              <OrderTag number={t.n} tone={t.tone} size="sm" />
+              {t.where}
+            </span>
+          ))}
+        </div>
+        <SeaBand className="absolute inset-x-0 bottom-0 h-16" />
+        <FishShape className="fish-swim pointer-events-none absolute bottom-9 left-0 w-7 text-celeste/50 [--swim:200px]" />
+        <FishShape className="fish-swim pointer-events-none absolute bottom-4 left-0 w-5 text-celeste/35 [--swim:220px] [animation-delay:-13s] [animation-duration:30s]" />
+      </section>
+
+      {/* Lado marca (escritorio) */}
       <section className="relative hidden overflow-hidden bg-abyss px-12 py-10 text-white lg:flex lg:flex-col">
         <Logo light width={280} />
         <div className="mt-auto mb-auto max-w-[560px] pt-10">
@@ -83,11 +104,8 @@ export default function Login() {
       </section>
 
       {/* Formulario */}
-      <section className="flex items-center justify-center px-5 py-12 sm:px-10">
+      <section className="relative -mt-6 flex flex-1 justify-center rounded-t-[22px] bg-ground px-5 pt-8 pb-12 sm:px-10 lg:mt-0 lg:items-center lg:rounded-none lg:py-12">
         <div className="w-full max-w-[400px]">
-          <div className="mb-8 lg:hidden">
-            <Logo width={240} />
-          </div>
           <h2 className="font-display text-4xl font-extrabold uppercase">Inicia sesión</h2>
           <p className="mt-2 text-ink-2">Usa la cuenta que te asignó el administrador de tu cevichería.</p>
 
