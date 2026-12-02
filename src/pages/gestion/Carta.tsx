@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, Plus, Sparkles, X } from 'lucide-react'
+import { Check, Fish, Plus, Sparkles, X } from 'lucide-react'
+import { categoryIcon } from '../../components/Sea'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction, useAreas, useCategories, useMenu } from '../../lib/queries'
@@ -50,7 +51,7 @@ export default function Carta() {
             <ErrorNote error={menu.error} />
           </div>
         ) : !rows.length ? (
-          <Empty title="La carta de este local está vacía" action={<Button onClick={() => setSeedOpen(true)}>Cargar carta base</Button>}>
+          <Empty icon={<Fish className="size-5" />} title="La carta de este local está vacía" action={<Button onClick={() => setSeedOpen(true)}>Cargar carta base</Button>}>
             Agrega platos uno por uno o carga una carta base de cevichería para empezar a vender.
           </Empty>
         ) : (
@@ -58,8 +59,13 @@ export default function Carta() {
             {rows.map((r) => (
               <tr key={r.product.id}>
                 <td>
-                  <p className="font-semibold">{r.product.name}</p>
-                  <p className="text-xs text-ink-3">{r.product.category?.name ?? 'Sin categoría'}</p>
+                  <div className="flex items-center gap-3">
+                    <CatIcon name={r.product.category?.name} />
+                    <div>
+                      <p className="font-semibold">{r.product.name}</p>
+                      <p className="text-xs text-ink-3">{r.product.category?.name ?? 'Sin categoría'}</p>
+                    </div>
+                  </div>
                 </td>
                 <td className="text-ink-2">{r.area}</td>
                 {CHANNELS.map((c) => (
@@ -76,6 +82,15 @@ export default function Carta() {
       <NewDish open={newOpen} onClose={() => setNewOpen(false)} />
       <SeedMenu open={seedOpen} onClose={() => setSeedOpen(false)} />
     </>
+  )
+}
+
+function CatIcon({ name }: { name?: string }) {
+  const Icon = categoryIcon(name)
+  return (
+    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-celeste-bg text-celeste-ink" aria-hidden>
+      <Icon className="size-4" />
+    </span>
   )
 }
 

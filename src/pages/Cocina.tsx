@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChefHat, Flame, Check, Maximize2 } from 'lucide-react'
+import { ChefHat, Flame, Check, Maximize2, Fish } from 'lucide-react'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
 import { useAction, useAreas, useOrders, useTables } from '../lib/queries'
@@ -88,7 +88,7 @@ export default function Cocina() {
         </div>
       ) : !tickets.length ? (
         <div className="rounded-lg border border-dashed border-line bg-surface">
-          <Empty icon={<ChefHat className="size-5" />} title="Sin comandas pendientes">Cuando un mozo envíe un pedido, aparecerá aquí.</Empty>
+          <Empty icon={<Fish className="fish-bob size-5" />} title="Sin comandas pendientes">El mar está en calma. Cuando un mozo envíe un pedido, aparecerá aquí.</Empty>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

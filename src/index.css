@@ -10,12 +10,12 @@
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Big Shoulders Display", "Figtree Variable", sans-serif;
 
-  --color-abyss: #061a45;
-  --color-abyss-2: #0a2560;
-  --color-cobalt: #1a47c8;
-  --color-cobalt-600: #143aa6;
-  --color-cobalt-50: #e8eefc;
-  --color-cobalt-100: #d3def9;
+  --color-abyss: #031c3f;
+  --color-abyss-2: #082a5c;
+  --color-cobalt: #0068fb;
+  --color-cobalt-600: #0055d4;
+  --color-cobalt-50: #e7f0ff;
+  --color-cobalt-100: #cfe1ff;
 
   --color-ground: #f1f4fa;
   --color-surface: #ffffff;
@@ -32,12 +32,16 @@
   --color-aji: #ff8a1f;
   --color-aji-bg: #ffead4;
   --color-aji-ink: #8a3900;
-  --color-chicha: #ff3d8b;
-  --color-chicha-bg: #ffe1ed;
-  --color-chicha-ink: #9a0c4a;
-  --color-cian: #35c8ff;
-  --color-cian-bg: #d9f4ff;
-  --color-cian-ink: #00577d;
+  --color-chicha: #ec2f45;
+  --color-chicha-bg: #ffe3e6;
+  --color-chicha-ink: #a30f25;
+  --color-cian: #4cc3ff;
+  --color-cian-bg: #def4ff;
+  --color-cian-ink: #00557f;
+  /* Celeste: acento de marca (combina con el azul del logo) */
+  --color-celeste: #4cc3ff;
+  --color-celeste-bg: #def4ff;
+  --color-celeste-ink: #00557f;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -61,7 +65,7 @@
     font-feature-settings: "ss01";
   }
   ::selection {
-    background: var(--color-limon);
+    background: var(--color-celeste);
     color: var(--color-abyss);
   }
   :focus-visible {
@@ -105,6 +109,26 @@
   }
 }
 
+/* Detalles marinos */
+@keyframes wave-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes fish-swim {
+  0% { transform: translate(-40px, 0) scaleX(1); opacity: 0; }
+  10% { opacity: 0.9; }
+  50% { transform: translate(var(--swim, 520px), -10px) scaleX(1); }
+  90% { opacity: 0.9; }
+  100% { transform: translate(calc(var(--swim, 520px) * 2), 0) scaleX(1); opacity: 0; }
+}
+@keyframes fish-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-4px) rotate(4deg); }
+}
+.wave-drift { animation: wave-drift 22s linear infinite; }
+.fish-swim { animation: fish-swim 26s linear infinite; }
+.fish-bob { animation: fish-bob 1.1s ease-in-out infinite; }
+
 @media print {
   body {
     background: #fff;
@@ -115,6 +139,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wave-drift,
+  .fish-swim,
+  .fish-bob {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bike, ShoppingBag, Users } from 'lucide-react'
+import { Anchor, Bike, ShoppingBag, Users } from 'lucide-react'
+import { WaveRule } from '../components/Sea'
 import { useOrders, useTables } from '../lib/queries'
 import type { DiningTable, Order, SalesChannel } from '../lib/types'
 import { Badge, Button, cx, Empty, ErrorNote, OrderTag, PageHeader, Spinner } from '../components/ui'
@@ -68,7 +69,7 @@ export default function Salon() {
         <ErrorNote error={tables.error} />
       ) : !total ? (
         <div className="rounded-lg border border-line bg-surface">
-          <Empty title="Este local aún no tiene mesas">
+          <Empty icon={<Anchor className="size-5" />} title="Este local aún no tiene mesas">
             {s.isAdmin ? 'Créalas en Gestión → Mesas y cocina.' : 'Pide al administrador que registre las mesas.'}
           </Empty>
         </div>
@@ -106,7 +107,10 @@ export default function Salon() {
                           <span className="num block font-semibold">{soles(o.total)}</span>
                         </div>
                       ) : (
-                        <span className="text-sm font-semibold">{state === 'reserved' ? 'Reservada' : 'Libre'}</span>
+                        <span className="flex items-end justify-between text-sm font-semibold">
+                          {state === 'reserved' ? 'Reservada' : 'Libre'}
+                          {state === 'free' && <WaveRule className="w-12 opacity-60 transition-opacity group-hover:opacity-100" />}
+                        </span>
                       )}
                     </button>
                   )

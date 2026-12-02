@@ -161,7 +161,7 @@ function Stepper({ step }: { step: number }) {
     <ol className="grid grid-cols-3 gap-2">
       {steps.map((l, i) => (
         <li key={l} className="flex items-center gap-2">
-          <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold', i < step ? 'bg-cobalt text-white' : i === step ? 'bg-limon text-abyss' : 'bg-line text-ink-3')}>
+          <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold', i < step ? 'bg-cobalt text-white' : i === step ? 'bg-celeste text-abyss' : 'bg-line text-ink-3')}>
             {i < step ? <Check className="size-4" /> : i + 1}
           </span>
           <span className={cx('text-sm', i === step ? 'font-bold' : 'text-ink-2')}>{l}</span>

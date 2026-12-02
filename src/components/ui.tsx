@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { X, Loader2 } from 'lucide-react'
+import { X, Loader2, Fish } from 'lucide-react'
+import { WaveRule } from './Sea'
 import {
   forwardRef, useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
@@ -14,7 +15,7 @@ type BtnVariant = 'primary' | 'signal' | 'secondary' | 'ghost' | 'danger' | 'dar
 type BtnSize = 'sm' | 'md' | 'lg'
 const btnVariant: Record<BtnVariant, string> = {
   primary: 'bg-cobalt text-white hover:bg-cobalt-600 shadow-[0_1px_0_rgb(255_255_255/0.15)_inset]',
-  signal: 'bg-limon text-abyss hover:bg-[#d6f86a]',
+  signal: 'bg-celeste text-abyss hover:bg-[#7ad3ff]',
   secondary: 'bg-surface text-ink border border-line hover:border-cobalt/40 hover:bg-cobalt-50',
   ghost: 'text-ink-2 hover:bg-cobalt-50 hover:text-ink',
   danger: 'bg-surface text-chicha-ink border border-chicha/40 hover:bg-chicha-bg',
@@ -147,6 +148,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="font-display text-4xl font-extrabold leading-none tracking-[-0.01em] text-ink uppercase">{title}</h1>
+        <WaveRule className="mt-2" />
         {description && <p className="mt-2 max-w-[65ch] text-[15px] text-ink-2">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -181,8 +183,8 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
 
 export function Spinner({ label = 'Cargando' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-ink-3" role="status">
-      <Loader2 className="size-4 animate-spin" aria-hidden /> {label}…
+    <div className="flex items-center justify-center gap-2.5 py-10 text-sm text-ink-3" role="status">
+      <Fish className="fish-bob size-5 text-cobalt" aria-hidden /> {label}…
     </div>
   )
 }

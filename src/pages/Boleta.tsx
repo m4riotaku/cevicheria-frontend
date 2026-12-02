@@ -9,7 +9,8 @@ import type { CustomerSnapshot, Issuer, Receipt, ReceiptItem } from '../lib/type
 import { Badge, Button, ErrorNote, Spinner } from '../components/ui'
 import { receiptStatusLabel, soles } from '../lib/format'
 import { receiptCode } from './Comprobantes'
-import { Mark } from '../components/Logo'
+import Logo from '../components/Logo'
+import { WaveRule } from '../components/Sea'
 
 export default function Boleta() {
   const { id } = useParams()
@@ -55,7 +56,7 @@ export default function Boleta() {
         className="mx-auto w-full max-w-[420px] bg-surface px-7 py-8 shadow-pop print:max-w-none print:shadow-none"
       >
         <header className="text-center">
-          <Mark className="mx-auto size-10" />
+          <Logo width={230} className="mx-auto" />
           <p className="mt-3 text-lg font-extrabold uppercase">{issuer?.legalName ?? business.legalName ?? business.name}</p>
           {(issuer?.ruc || business.ruc) && <p className="num text-sm">RUC {issuer?.ruc || business.ruc}</p>}
           {issuer?.address && <p className="text-sm text-ink-2">{issuer.address}</p>}
@@ -126,7 +127,8 @@ export default function Boleta() {
             {receiptStatusLabel[r.status]}
           </Badge>
           <p>Comprobante emitido localmente en Cevichavo. Su envío a SUNAT depende del proveedor de facturación configurado.</p>
-          <p className="font-semibold text-ink-2">¡Gracias por tu visita!</p>
+          <WaveRule className="mx-auto" />
+          <p className="font-semibold text-ink-2">¡Gracias por tu visita! Vuelve pronto por tu ceviche.</p>
         </footer>
       </motion.article>
     </div>

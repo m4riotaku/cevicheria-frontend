@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, Waves } from 'lucide-react'
 import { useOrders, useTables } from '../lib/queries'
 import { useSession } from '../lib/session'
 import type { Order } from '../lib/types'
@@ -64,7 +64,7 @@ export default function Pedidos() {
             <ErrorNote error={orders.error} />
           </div>
         ) : !list.length ? (
-          <Empty title="No hay pedidos en esta vista">Los pedidos de mesa se abren desde el Salón.</Empty>
+          <Empty icon={<Waves className="size-5" />} title="No hay pedidos en esta vista">Mar tranquilo por ahora. Los pedidos de mesa se abren desde el Salón.</Empty>
         ) : (
           <Table head={['Pedido', 'Canal', 'Estado', 'Total', '']}>
             {list.map((o) => (

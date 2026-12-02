@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, Bike, ChefHat, Minus, Plus, Search, Send, Trash2, Wallet, XCircle, Check } from 'lucide-react'
+import { ArrowLeft, Bike, ChefHat, Minus, Plus, Search, Send, Trash2, Wallet, XCircle, Check, Waves, Fish } from 'lucide-react'
+import { categoryIcon } from '../components/Sea'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
 import { useAction, useDeliveries, useMenu, useOrder, useOrderItems, useTables, useZones } from '../lib/queries'
@@ -83,7 +84,7 @@ export default function PedidoDetalle() {
           {items.isLoading ? (
             <Spinner />
           ) : live.length === 0 ? (
-            <Empty title="Aún no hay platos">Elige platos de la carta para armar el pedido.</Empty>
+            <Empty icon={<Fish className="size-5" />} title="Aún no hay platos">Elige platos de la carta para armar el pedido.</Empty>
           ) : (
             <ul className="max-h-[48vh] divide-y divide-line-2 overflow-y-auto">
               <AnimatePresence initial={false}>
@@ -140,6 +141,15 @@ export default function PedidoDetalle() {
 
       <CancelDialog open={cancelOpen} onClose={() => setCancelOpen(false)} onConfirm={(r) => cancel.mutate(r)} loading={cancel.isPending} />
     </div>
+  )
+}
+
+function DishIcon({ name }: { name?: string }) {
+  const Icon = categoryIcon(name)
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-celeste-bg text-celeste-ink" aria-hidden>
+      <Icon className="size-4" />
+    </span>
   )
 }
 
@@ -231,11 +241,15 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar plato" className="pl-9" aria-label="Buscar plato" />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {cats.map((c) => (
-            <button key={c} onClick={() => setCat(c)} className={cx('press h-9 rounded-full px-3.5 text-sm font-semibold', c === cat ? 'bg-abyss text-white' : 'border border-line bg-surface text-ink-2 hover:bg-cobalt-50')}>
-              {c}
-            </button>
-          ))}
+          {cats.map((c) => {
+            const Icon = c === 'Todo' ? Waves : categoryIcon(c)
+            return (
+              <button key={c} onClick={() => setCat(c)} className={cx('press inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold', c === cat ? 'bg-abyss text-white' : 'border border-line bg-surface text-ink-2 hover:bg-cobalt-50')}>
+                <Icon className={cx('size-4', c === cat ? 'text-celeste' : 'text-cobalt')} aria-hidden />
+                {c}
+              </button>
+            )
+          })}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
@@ -249,11 +263,12 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
             disabled={add.isPending && pending === p.id}
             className="press group flex min-h-[132px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-left hover:border-cobalt hover:shadow-raise disabled:opacity-60"
           >
-            {p.product.imageUrl ? (
-              <img src={p.product.imageUrl} alt="" className="h-24 w-full object-cover" loading="lazy" />
-            ) : null}
+            {p.product.imageUrl ? <img src={p.product.imageUrl} alt="" className="h-24 w-full object-cover" loading="lazy" /> : null}
             <span className="flex flex-1 flex-col p-3.5">
-              <span className="font-semibold leading-snug">{p.product.name}</span>
+              <span className="flex items-start justify-between gap-2">
+                <span className="font-semibold leading-snug">{p.product.name}</span>
+                {!p.product.imageUrl && <DishIcon name={p.product.category?.name} />}
+              </span>
               {p.product.description && <span className="mt-1 line-clamp-2 text-xs text-ink-3">{p.product.description}</span>}
               <span className="mt-auto flex items-end justify-between pt-3">
                 <span className="num font-display text-2xl font-extrabold text-cobalt">{soles(p.price)}</span>
@@ -284,7 +299,7 @@ function StatusPanel({ status, channel, orderId }: { status: string; channel: st
           <ol className="grid gap-3 sm:grid-cols-6">
             {labels.map((l, i) => (
               <li key={l} className="flex items-center gap-2 sm:flex-col sm:items-start">
-                <span className={cx('h-2 w-10 rounded-full sm:w-full', i <= idx ? (i === idx ? 'bg-limon' : 'bg-cobalt') : 'bg-line')} />
+                <span className={cx('h-2 w-10 rounded-full sm:w-full', i <= idx ? (i === idx ? 'bg-celeste' : 'bg-cobalt') : 'bg-line')} />
                 <span className={cx('text-sm', i === idx ? 'font-bold text-ink' : i < idx ? 'text-ink-2' : 'text-ink-3')}>{l}</span>
               </li>
             ))}

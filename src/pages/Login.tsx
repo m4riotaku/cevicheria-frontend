@@ -5,6 +5,7 @@ import { useSession } from '../lib/session'
 import { ApiError, errorMessage } from '../lib/api'
 import { Button, ErrorNote, Field, Input, OrderTag } from '../components/ui'
 import Logo from '../components/Logo'
+import { FishShape, SeaBand } from '../components/Sea'
 
 const TICKETS = [
   { n: '0147', where: 'Mesa 4', tone: 'limon' as const, state: 'Listo', lines: ['2 × Ceviche clásico', '1 × Leche de tigre', '1 × Chicha morada 1 L'] },
@@ -38,11 +39,11 @@ export default function Login() {
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       {/* Lado marca */}
       <section className="relative hidden overflow-hidden bg-abyss px-12 py-10 text-white lg:flex lg:flex-col">
-        <Logo light />
+        <Logo light width={280} />
         <div className="mt-auto mb-auto max-w-[560px] pt-10">
           <h1 className="font-display text-[clamp(56px,6vw,92px)] leading-[0.88] font-black uppercase">
             De la mesa
-            <br />a la <span className="text-limon">boleta</span>
+            <br />a la <span className="text-celeste">boleta</span>
           </h1>
           <p className="mt-5 max-w-[44ch] text-lg text-white/75">
             Pedidos, barra fría, caja y reportes de tu cevichería en un solo lugar. Cada rol ve solo lo que le toca.
@@ -50,7 +51,7 @@ export default function Login() {
         </div>
 
         {/* Comandas ilustrativas: la firma del sistema */}
-        <div className="relative h-[240px]" aria-hidden>
+        <div className="relative z-10 h-[240px]" aria-hidden>
           {TICKETS.map((t, i) => (
             <motion.div
               key={t.n}
@@ -75,17 +76,17 @@ export default function Login() {
             </motion.div>
           ))}
         </div>
-        <svg className="pointer-events-none absolute -right-10 bottom-0 w-[70%] text-cobalt/35" viewBox="0 0 600 120" aria-hidden>
-          <path d="M0 60c50 30 100 30 150 0s100-30 150 0 100 30 150 0 100-30 150 0" stroke="currentColor" strokeWidth="10" fill="none" strokeLinecap="round" />
-          <path d="M0 100c50 30 100 30 150 0s100-30 150 0 100 30 150 0 100-30 150 0" stroke="currentColor" strokeWidth="10" fill="none" strokeLinecap="round" opacity=".6" />
-        </svg>
+        {/* Mar al fondo: olas en capas y peces que cruzan */}
+        <SeaBand className="absolute inset-x-0 bottom-0 h-36" />
+        <FishShape className="fish-swim pointer-events-none absolute bottom-24 left-0 w-9 text-celeste/45" />
+        <FishShape className="fish-swim pointer-events-none absolute bottom-14 left-0 w-6 text-celeste/30 [animation-delay:-11s] [animation-duration:34s]" />
       </section>
 
       {/* Formulario */}
       <section className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-[400px]">
           <div className="mb-8 lg:hidden">
-            <Logo />
+            <Logo width={240} />
           </div>
           <h2 className="font-display text-4xl font-extrabold uppercase">Inicia sesión</h2>
           <p className="mt-2 text-ink-2">Usa la cuenta que te asignó el administrador de tu cevichería.</p>

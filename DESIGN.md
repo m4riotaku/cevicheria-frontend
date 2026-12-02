@@ -12,15 +12,16 @@ estándar de un POS web.
 
 | Token | Valor | Uso |
 |---|---|---|
-| abyss | #061a45 | Riel de navegación, franjas de cifras, cabecera de comanda |
-| cobalt | #1a47c8 | Acción primaria, selección, barras de reportes |
+| abyss | #031c3f | Azul marino del logo: riel, franjas de cifras, cabecera de comanda |
+| cobalt | #0068fb | Azul del logo: acción primaria, selección, barras de reportes |
+| celeste | #4cc3ff | Acento de marca: cifra destacada, botón "señal", ola bajo los títulos |
 | ground | #f1f4fa | Fondo (sal marina) |
 | surface | #ffffff | Superficies de trabajo |
 | ink / ink-2 / ink-3 | #0b1838 / #3d4c70 / #66759a | Texto (gris teñido de azul) |
-| limon | #c9f23e | Listo, ok, acción "señal" y cifra destacada |
+| limon | #c9f23e | Solo el estado "Listo" (el limón del ceviche) |
 | aji | #ff8a1f | En espera, por cobrar |
 | cian | #35c8ff | En cola, en proceso |
-| chicha | #ff3d8b | Demorado, crítico, anulado |
+| chicha | #ec2f45 | Rojo del logo: demorado, crítico, anulado |
 
 Los estados siempre van con un texto (insignia con etiqueta), nunca solo con color. El violeta está prohibido.
 
@@ -45,3 +46,12 @@ Radios de 6, 10 y 14 px. Las tarjetas usan borde de 1 px (`line`) y no llevan so
 - Presión `scale(.97)` en 140 ms. Menús en 160 ms desde su origen (arriba a la derecha). Diálogos en 200 ms desde `scale(.96)`. Hojas laterales en 320 ms.
 - Solo se animan `transform` y `opacity`. Se respeta `prefers-reduced-motion` (con MotionConfig y CSS).
 - La acción de pago no tiene animación decorativa. El único momento de entrada es la pila de comandas en el login.
+
+## Detalles marinos y peruanos (`components/Sea.tsx`)
+
+- `WaveRule`: ola celeste bajo cada título de página, en las mesas libres y en la boleta.
+- `SeaBand`: olas en capas que derivan lento (login, pie del menú, selector de local).
+- Peces que cruzan el login y un pez que nada como indicador de carga.
+- Íconos por categoría del plato (pez, concha, fuego, bebida…) en la carta y el punto de venta.
+- Saludo con una frase del día en el Resumen y la bandera del Perú en el pie del menú.
+- Todo el movimiento decorativo se detiene con `prefers-reduced-motion`.

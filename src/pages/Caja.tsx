@@ -184,7 +184,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div>
       <p className="text-xs font-semibold text-white/60">{label}</p>
-      <p className={`num mt-1 font-display text-3xl font-black ${accent ? 'text-limon' : ''}`}>{value}</p>
+      <p className={`num mt-1 font-display text-3xl font-black ${accent ? 'text-celeste' : ''}`}>{value}</p>
     </div>
   )
 }

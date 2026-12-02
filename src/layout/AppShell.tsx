@@ -8,6 +8,7 @@ import { NAV, visible } from './nav'
 import { cx, IconButton, OrderTag, Spinner } from '../components/ui'
 import { initials, orderStatusLabel } from '../lib/format'
 import Logo from '../components/Logo'
+import { PeruFlag, SeaBand } from '../components/Sea'
 
 export default function AppShell() {
   const [open, setOpen] = useState(false)
@@ -56,7 +57,7 @@ function Rail({ onClose }: { onClose?: () => void }) {
   return (
     <nav aria-label="Principal" className="flex h-full flex-col bg-abyss text-white">
       <div className="flex items-center justify-between px-5 pt-5 pb-4">
-        <Logo light />
+        <Logo light width={184} />
         {onClose && (
           <IconButton label="Cerrar menú" onClick={onClose} className="text-white/70 hover:bg-white/10 hover:text-white">
             <X className="size-5" />
@@ -69,7 +70,7 @@ function Rail({ onClose }: { onClose?: () => void }) {
         className="press group mx-3 mb-4 flex items-center gap-3 rounded-md border border-white/12 bg-white/[0.06] px-3 py-2.5 text-left hover:bg-white/[0.1]"
         title="Cambiar negocio o local"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-limon font-display text-lg font-black text-abyss">
+        <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-celeste font-display text-lg font-black text-abyss">
           {initials(s.scope?.business.name)}
         </span>
         <span className="min-w-0 flex-1">
@@ -113,8 +114,14 @@ function Rail({ onClose }: { onClose?: () => void }) {
         })}
       </div>
 
-      <div className="border-t border-white/10 px-5 py-4 text-xs text-white/50">
-        Rol en este local: <span className="font-semibold text-limon">{s.permsLoading ? '…' : roleLabel[s.role]}</span>
+      <div className="relative overflow-hidden border-t border-white/10 px-5 pt-4 pb-10 text-xs text-white/55">
+        <p>
+          Rol en este local: <span className="font-semibold text-celeste">{s.permsLoading ? '…' : roleLabel[s.role]}</span>
+        </p>
+        <p className="mt-1.5 flex items-center gap-1.5">
+          <PeruFlag /> Hecho en Tarapoto, Perú
+        </p>
+        <SeaBand className="absolute inset-x-0 bottom-0 h-8" />
       </div>
     </nav>
   )
@@ -127,7 +134,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <Menu className="size-5" />
       </IconButton>
       <div className="lg:hidden">
-        <Logo compact />
+        <Logo width={132} />
       </div>
       <Clock />
       <div className="ml-auto flex items-center gap-1.5">

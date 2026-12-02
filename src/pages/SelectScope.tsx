@@ -9,6 +9,7 @@ import { Button, Empty, ErrorNote, Spinner } from '../components/ui'
 import Logo from '../components/Logo'
 import { initials } from '../lib/format'
 import CreateBusiness from '../components/CreateBusiness'
+import { SeaBand, WaveRule } from '../components/Sea'
 
 interface Option {
   business: Business
@@ -57,9 +58,9 @@ export default function SelectScope() {
   }, [total]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="min-h-dvh bg-ground">
+    <div className="relative isolate min-h-dvh bg-ground">
       <header className="flex h-16 items-center justify-between border-b border-line bg-surface px-5 sm:px-8">
-        <Logo compact />
+        <Logo width={132} />
         <Button variant="ghost" size="sm" icon={<LogOut className="size-4" />} onClick={() => s.logout()}>
           Salir
         </Button>
@@ -68,6 +69,7 @@ export default function SelectScope() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-5xl leading-none font-black uppercase">¿Dónde trabajas hoy?</h1>
+            <WaveRule className="mt-2" />
             <p className="mt-3 text-ink-2">
               Hola{ s.user?.userName ? `, ${s.user.userName}` : ''}. Elige la cevichería y el local. Solo ves los que tienes asignados.
             </p>
@@ -102,7 +104,7 @@ export default function SelectScope() {
                 className="overflow-hidden rounded-lg border border-line bg-surface"
               >
                 <div className="flex items-center gap-4 border-b border-line-2 p-5">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-md bg-abyss font-display text-2xl font-black text-limon">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-md bg-abyss font-display text-2xl font-black text-celeste">
                     {initials(o.business.name)}
                   </span>
                   <div className="min-w-0">
@@ -139,6 +141,7 @@ export default function SelectScope() {
           </div>
         )}
       </main>
+      <SeaBand tone="light" className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-28" />
       <CreateBusiness open={creating} onClose={() => setCreating(false)} onCreated={() => q.refetch()} />
     </div>
   )

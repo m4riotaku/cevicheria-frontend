@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRight, Plus } from 'lucide-react'
 import { useOrders, useReceipts, useShifts, useTables } from '../lib/queries'
-import { useScope } from '../lib/session'
+import { useScope, useSession } from '../lib/session'
+import { greeting, phraseOfDay, WaveRule } from '../components/Sea'
 import type { Order } from '../lib/types'
 import { Button, cx, OrderTag, Spinner } from '../components/ui'
 import { channelLabel, soles } from '../lib/format'
@@ -18,6 +19,7 @@ const RELAY: { title: string; status: Order['status'][]; tone: 'aji' | 'cian' | 
 export default function Resumen() {
   const nav = useNavigate()
   const { business, branch } = useScope()
+  const { user } = useSession()
   const orders = useOrders({ live: true })
   const tables = useTables(true)
   const receipts = useReceipts()
@@ -38,7 +40,10 @@ export default function Resumen() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-5xl leading-none font-black uppercase">{business.name}</h1>
-          <p className="mt-2 text-ink-2">{branch.name} · operación en vivo</p>
+          <WaveRule className="mt-2" />
+          <p className="mt-2 text-ink-2">
+            {greeting()}{user?.userName ? `, ${user.userName.split(' ')[0]}` : ''}. {phraseOfDay()} <span className="text-ink-3">· {branch.name}</span>
+          </p>
         </div>
         <Button size="lg" variant="signal" icon={<Plus className="size-5" />} onClick={() => nav('/salon')}>
           Nuevo pedido
@@ -102,7 +107,7 @@ function Figure({ label, value, sub, accent, last }: { label: string; value: str
   return (
     <div className={cx('px-4 py-4 sm:px-6 sm:py-5', 'border-white/10 [&:nth-child(odd)]:border-r xl:border-r', !last && 'border-b xl:border-b-0', last && 'xl:border-r-0')}>
       <p className="text-sm font-semibold text-white/60">{label}</p>
-      <p className={cx('num mt-1 font-display text-4xl leading-none font-black sm:text-5xl', accent && 'text-limon')}>{value}</p>
+      <p className={cx('num mt-1 font-display text-4xl leading-none font-black sm:text-5xl', accent && 'text-celeste')}>{value}</p>
       <p className="mt-2 text-sm text-white/60">{sub}</p>
     </div>
   )
