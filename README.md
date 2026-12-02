@@ -43,7 +43,7 @@ El menú se arma con los permisos reales del backend (`GET /auth/access`), por n
 
 | Rol | Permisos | Pantallas |
 |---|---|---|
-| Superadministrador | plataforma | Consola de plataforma: registra cevicherías y dueños, suspende negocios y mantiene el catálogo de permisos. **No opera ni ve ventas.** |
+| Superadministrador | plataforma | Consola de plataforma: alta, edición y suspensión de cevicherías; locales; dueños; facturación electrónica (ambiente y proveedor); directorio de cuentas (activar, desactivar, restablecer contraseña, rol de plataforma); catálogo de permisos. **No opera ni ve ventas ni datos de clientes.** |
 | Administrador o dueño | todos | Resumen, operación completa, reportes y gestión |
 | Mozo | PEDIDOS, MESAS | Salón, Pedidos, Delivery |
 | Cajero | COBRAR, FACTURAR, CAJA | Pedidos, Caja, Comprobantes |
