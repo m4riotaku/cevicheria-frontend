@@ -58,6 +58,8 @@ export interface Order {
   id: number; businessId: number; branchId: number; number: string; salesChannel: SalesChannel; status: OrderStatus
   customerId: number | null; tableId: number | null; guestCount: number | null
   subtotal: Money; discount: Money; tax: Money; deliveryFee: Money; total: Money; notes: string | null
+  /** Fecha del pedido (backend con fechas en vistas). */
+  recordDate?: string | null; createdAt?: string | null
 }
 export interface OrderItem {
   id: number; orderId: number; productId: number; preparationAreaId: number | null; description: string
@@ -66,17 +68,20 @@ export interface OrderItem {
 
 export interface Bill {
   id: number; businessId: number; branchId: number; orderId: number; number: number; status: OrderBillStates
-  subtotal: Money; discount: Money; tax: Money; deliveryFee: Money; total: Money
+  subtotal: Money; discount: Money; tax: Money; deliveryFee: Money; total: Money; createdAt?: string | null
 }
 export interface BillItem { id: number; orderBillId: number; orderItemId: number; quantity: number; total: Money }
 export interface Payment {
   id: number; businessId: number; branchId: number; operationKey: string; method: PaymentMethod; direction: 'INGRESO' | 'EGRESO'
   status: PaymentStates; amount: Money; tip: Money | null; amountReceived: Money | null; changeAmount: Money | null
+  recordDate?: string | null; verifiedAt?: string | null; externalReference?: string | null
 }
 export interface PaymentApplication { id: number; paymentId: number; orderBillId: number | null; amount: Money; status: 'APLICADA' | 'REVERTIDA' }
 export interface Receipt {
   id: number; businessId: number; branchId: number; receiptSeriesId: number; number: number; orderBillId: number | null
   status: SalesReceiptStates; subtotal: Money; discount: Money; tax: Money; total: Money
+  deliveryFee?: Money; recordDate?: string | null
+  customerName?: string | null; customerDocumentType?: string | null; customerDocumentNumber?: string | null
 }
 export interface ReceiptItem { id: number; salesReceiptId: number; description: string; unit: string | null; quantity: number; unitValue: Money | null; total: Money }
 export interface Issuer { salesReceiptId: number; legalName: string; ruc: string; address: string | null; ubigeoCode: string | null }
@@ -89,7 +94,7 @@ export interface Shift {
   status: 'ABIERTO' | 'CERRADO'; openedAt: string; closedAt: string | null; openingFund: Money
   expectedCash: Money | null; countedCash: Money | null; difference: Money | null
 }
-export interface CashMovement { id: number; financialAccountId: number; cashShiftId: number | null; type: string; amount: Money; concept: string; operationKey: string }
+export interface CashMovement { id: number; financialAccountId: number; cashShiftId: number | null; type: string; amount: Money; concept: string; operationKey: string; recordDate?: string | null }
 
 export interface Employee {
   id: number; businessId: number; firstNames: string; lastNames: string; documentType: string; documentNumber: string

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { SearchInput } from './Filters'
 import { useNavigate } from 'react-router-dom'
 import { api, opKey } from '../lib/api'
 import { useScope } from '../lib/session'
@@ -28,6 +30,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
   const [notes, setNotes] = useState('')
+  const [customerId, setCustomerId] = useState<number | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -37,6 +40,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
       setPhone('')
       setAddress('')
       setNotes('')
+      setCustomerId(null)
     }
   }, [open, table, initial])
 
@@ -56,7 +60,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
         number: nextOrderNumber(orders.data),
         requestKey: opKey('ped'),
         salesChannel: channel,
-        customerId: null,
+        customerId,
         tableId: channel === 'MESA' ? table?.id ?? null : null,
         waiterId: waiter ? Number(waiter) : null,
         guestCount: channel === 'MESA' ? Number(guests) || null : null,
@@ -110,8 +114,21 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
           </Field>
         )}
         {channel !== 'MESA' && (
+          <CustomerPicker
+            selected={customerId}
+            onPick={(c) => {
+              setCustomerId(c.id)
+              setContact(c.name)
+              setPhone(c.phone ?? '')
+              if (c.address) setAddress([c.address, c.addressReference].filter(Boolean).join(' — '))
+              if (c.preferences && !notes.trim()) setNotes(c.preferences)
+            }}
+            onClear={() => setCustomerId(null)}
+          />
+        )}
+        {channel !== 'MESA' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={channel === 'LLEVAR' ? 'Quién recoge' : 'Cliente'}>{(id) => <Input id={id} value={contact} onChange={(e) => setContact(e.target.value)} />}</Field>
+            <Field label={channel === 'LLEVAR' ? 'Quién recoge' : 'Cliente'}>{(id) => <Input id={id} value={contact} onChange={(e) => { setContact(e.target.value); setCustomerId(null) }} />}</Field>
             <Field label="Teléfono">{(id) => <Input id={id} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
             {channel === 'DELIVERY' && (
               <Field label="Dirección de entrega" className="sm:col-span-2">
@@ -140,5 +157,63 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
         <Field label="Notas">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alergias, cumpleaños, etc." />}</Field>
       </div>
     </Dialog>
+  )
+}
+
+interface CustomerLookup {
+  id: number; name: string; phone: string | null; documentType: string | null; documentNumber: string | null
+  preferences: string | null; address: string | null; addressReference: string | null; district: string | null
+}
+
+/** Busca clientes frecuentes por nombre, teléfono o documento y rellena los datos de entrega. */
+function CustomerPicker({ selected, onPick, onClear }: { selected: number | null; onPick: (c: CustomerLookup) => void; onClear: () => void }) {
+  const { b } = useScope()
+  const [q, setQ] = useState('')
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q.trim()), 250)
+    return () => clearTimeout(t)
+  }, [q])
+  const found = useQuery({
+    queryKey: ['customer-lookup', b, debounced],
+    queryFn: () => api.get<CustomerLookup[]>('/customers/lookup', { businessId: b, q: debounced }),
+    enabled: debounced.length >= 2,
+    retry: false,
+    staleTime: 30_000,
+  })
+  if (found.isError) return null
+  return (
+    <div className="rounded-md border border-line bg-ground p-3">
+      <SearchInput value={q} onChange={setQ} label="Buscar cliente frecuente" placeholder="Cliente frecuente: nombre, teléfono o DNI" />
+      {selected && !q && (
+        <p className="mt-2 flex items-center justify-between text-xs text-ink-2">
+          Cliente frecuente vinculado al pedido.
+          <button type="button" className="font-semibold text-cobalt hover:underline" onClick={onClear}>Quitar</button>
+        </p>
+      )}
+      {debounced.length >= 2 && (
+        <ul className="mt-2 max-h-48 space-y-1 overflow-auto" role="listbox" aria-label="Clientes encontrados">
+          {found.isLoading && <li className="px-2 py-1 text-sm text-ink-3">Buscando…</li>}
+          {found.data && !found.data.length && <li className="px-2 py-1 text-sm text-ink-3">Sin coincidencias. Completa los datos abajo.</li>}
+          {(found.data ?? []).map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={selected === c.id}
+                onClick={() => {
+                  onPick(c)
+                  setQ('')
+                }}
+                className="press w-full rounded-md px-2 py-1.5 text-left hover:bg-cobalt-50"
+              >
+                <span className="block text-sm font-semibold">{c.name}</span>
+                <span className="num block truncate text-xs text-ink-3">{[c.phone, c.address, c.district].filter(Boolean).join(' · ')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

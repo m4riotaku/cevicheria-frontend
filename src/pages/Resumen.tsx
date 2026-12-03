@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { inRange, type DateRange } from '../components/Filters'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRight, Plus } from 'lucide-react'
@@ -16,6 +17,9 @@ const RELAY: { title: string; status: Order['status'][]; tone: 'aji' | 'cian' | 
   { title: 'Por cobrar', status: ['ENTREGADO'], tone: 'cobalt', hint: 'Servidos, falta cobrar' },
 ]
 
+const TODAY: DateRange = { preset: 'hoy', from: '', to: '' }
+const YESTERDAY: DateRange = { preset: 'ayer', from: '', to: '' }
+
 export default function Resumen() {
   const nav = useNavigate()
   const { business, branch } = useScope()
@@ -25,8 +29,11 @@ export default function Resumen() {
   const receipts = useReceipts()
   const shifts = useShifts()
 
-  const issued = (receipts.data ?? []).filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO')
+  const valid = (receipts.data ?? []).filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO')
+  const hasDates = valid.some((r) => r.recordDate)
+  const issued = hasDates ? valid.filter((r) => inRange(r.recordDate, TODAY)) : valid
   const sales = issued.reduce((t, r) => t + Number(r.total), 0)
+  const yesterday = hasDates ? valid.filter((r) => inRange(r.recordDate, YESTERDAY)).reduce((t, r) => t + Number(r.total), 0) : null
   const inCourse = (orders.data ?? []).filter((o) => RELAY.some((c) => c.status.includes(o.status)))
   const activeTables = (tables.data ?? []).filter((t) => t.status !== 'INACTIVA')
   const busy = activeTables.filter((t) => t.status === 'OCUPADA').length
@@ -52,7 +59,12 @@ export default function Resumen() {
 
       {/* Franja de cifras: una sola banda, no tarjetas sueltas */}
       <section className="mb-8 grid grid-cols-2 overflow-hidden rounded-lg bg-abyss text-white xl:grid-cols-4">
-        <Figure label="Ventas emitidas" value={soles(sales)} sub={`${issued.length} comprobantes`} accent />
+        <Figure
+          label={hasDates ? 'Ventas de hoy' : 'Ventas emitidas'}
+          value={soles(sales)}
+          sub={`${issued.length} comprobantes${yesterday != null ? ` · ayer ${soles(yesterday)}` : ''}`}
+          accent
+        />
         <Figure label="Pedidos en curso" value={String(inCourse.length)} sub={`${columns[3].list.length} por cobrar`} />
         <Figure label="Mesas ocupadas" value={`${busy}/${activeTables.length}`} sub={activeTables.length ? `${activeTables.length - busy} libres` : 'Sin mesas'} />
         <Figure label="Caja" value={openShift ? 'Abierta' : 'Cerrada'} sub={openShift ? `Fondo ${soles(openShift.openingFund)}` : 'Abre turno para efectivo'} last />

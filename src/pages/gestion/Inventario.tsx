@@ -8,6 +8,7 @@ import { stockIn } from '../../lib/setup'
 import type { Ingredient, InventoryBalance, Warehouse } from '../../lib/types'
 import { Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
 import { num, soles } from '../../lib/format'
+import { FilterBar, FilterSelect, matches, ResultCount, SearchInput } from '../../components/Filters'
 
 export default function Inventario() {
   const { b, br } = useScope()
@@ -17,6 +18,11 @@ export default function Inventario() {
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
   const maxQty = Math.max(1, ...list.map((x) => Number(x.quantity)))
   const value = list.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
+  const [q, setQ] = useState('')
+  const [level, setLevel] = useState<'todos' | Level>('todos')
+  const shown = list.filter(
+    (x) => (level === 'todos' || stockLevel(Number(x.quantity), Number(x.minimumStock), maxQty) === level) && matches(q, x.ingredient.name, x.ingredient.code, x.warehouse.name),
+  )
 
   return (
     <>
@@ -31,6 +37,18 @@ export default function Inventario() {
           {low.length > 5 ? '…' : ''}
         </div>
       )}
+      {list.length > 0 && (
+        <FilterBar>
+          <SearchInput value={q} onChange={setQ} placeholder="Buscar insumo (pescado, limón, Inca Kola…)" />
+          <FilterSelect label="Nivel de stock" value={level} onChange={setLevel} options={[
+            { value: 'todos', label: 'Todos los niveles' },
+            { value: 'red', label: 'Bajo el mínimo o agotado' },
+            { value: 'yellow', label: 'Por reponer' },
+            { value: 'green', label: 'Suficiente' },
+          ]} />
+          <ResultCount shown={shown.length} total={list.length} noun="insumos" />
+        </FilterBar>
+      )}
       <Panel bodyClass="p-0">
         {balances.isLoading ? (
           <Spinner />
@@ -40,16 +58,18 @@ export default function Inventario() {
           </div>
         ) : !list.length ? (
           <Empty title="Sin existencias registradas">Registra un ingreso para que los platos con receta se puedan vender.</Empty>
+        ) : !shown.length ? (
+          <Empty title="Ningún insumo coincide">Prueba con otro nombre o nivel de stock.</Empty>
         ) : (
           <Table head={['Insumo', 'Almacén', 'Cantidad', 'Mínimo', 'Costo prom.', 'Suficiencia']}>
-            {list.map((x) => {
+            {shown.map((x) => {
               const q = Number(x.quantity)
               return (
                 <tr key={x.id}>
                   <td className="font-semibold">{x.ingredient.name}</td>
                   <td className="text-ink-2">{x.warehouse.name}</td>
                   <td className="num font-semibold">
-                    {num(q)} {x.ingredient.baseUnit === 'UNIT' ? 'u.' : x.ingredient.baseUnit?.toLowerCase()}
+                    {num(q)} {unitLabel(x.ingredient.baseUnit)}
                   </td>
                   <td className="num text-ink-2">{num(x.minimumStock)}</td>
                   <td className="num">{soles(x.averageCost)}</td>
@@ -71,10 +91,22 @@ export default function Inventario() {
  * Barra de suficiencia: el ancho es el stock frente al nivel cómodo (3 × mínimo, o el mayor stock si no hay mínimo)
  * y el color pasa de rojo (agotado o bajo el mínimo) a amarillo (hasta 2 × mínimo) y verde (suficiente).
  */
+type Level = 'red' | 'yellow' | 'green'
+
+function unitLabel(unit?: string) {
+  return unit === 'UND' || unit === 'UNIT' ? 'u.' : unit === 'KG' ? 'kg' : unit === 'L' ? 'L' : (unit ?? '').toLowerCase()
+}
+
+function stockLevel(qty: number, min: number, reference: number): Level {
+  const target = min > 0 ? min * 3 : reference
+  const pct = Math.max(0, Math.min(1, qty / target))
+  return qty <= 0 || (min > 0 && qty <= min) ? 'red' : min > 0 ? (qty <= min * 2 ? 'yellow' : 'green') : pct < 0.2 ? 'red' : pct < 0.45 ? 'yellow' : 'green'
+}
+
 function StockBar({ qty, min, reference }: { qty: number; min: number; reference: number }) {
   const target = min > 0 ? min * 3 : reference
   const pct = Math.max(0, Math.min(1, qty / target))
-  const level = qty <= 0 || (min > 0 && qty <= min) ? 'red' : min > 0 ? (qty <= min * 2 ? 'yellow' : 'green') : pct < 0.2 ? 'red' : pct < 0.45 ? 'yellow' : 'green'
+  const level = stockLevel(qty, min, reference)
   const color = { red: 'bg-chicha', yellow: 'bg-[#f5b800]', green: 'bg-[#22b45a]' }[level]
   const label = { red: qty <= 0 ? 'Agotado' : 'Bajo el mínimo', yellow: 'Por reponer', green: 'Suficiente' }[level]
   const ink = { red: 'text-chicha-ink', yellow: 'text-[#7a5600]', green: 'text-[#13703a]' }[level]

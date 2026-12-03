@@ -7,6 +7,7 @@ import { PERMISSIONS, useScope } from '../../lib/session'
 import { useAction, useEmployees } from '../../lib/queries'
 import type { CatalogEntry, Employee, SecurityRole, UserBusiness, UserRole } from '../../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
+import { FilterBar, matches, SearchInput } from '../../components/Filters'
 import { employeeName } from '../../components/NewOrder'
 
 const BASE_ROLES: { name: string; perms: string[] }[] = [
@@ -35,6 +36,7 @@ export default function Personal() {
   const [empOpen, setEmpOpen] = useState(false)
   const [accOpen, setAccOpen] = useState(false)
   const [seeding, setSeeding] = useState(false)
+  const [q, setQ] = useState('')
 
   async function seedRoles() {
     setSeeding(true)
@@ -87,6 +89,9 @@ export default function Personal() {
           </>
         }
       />
+      <FilterBar>
+        <SearchInput value={q} onChange={setQ} placeholder="Buscar por nombre, usuario, correo, DNI o rol" />
+      </FilterBar>
       <div className="space-y-6">
         <Panel title="Cuentas de acceso en este negocio" bodyClass="p-0">
           {members.isLoading ? (
@@ -97,7 +102,13 @@ export default function Personal() {
             </div>
           ) : (
             <Table head={['Usuario', 'Empleado', 'Rol en este local', 'Estado']}>
-              {(members.data ?? []).map((m) => {
+              {(members.data ?? [])
+                .filter((m) => {
+                  const emp = (employees.data ?? []).find((e) => e.id === m.employeeId)
+                  const roles = (userRoles.data ?? []).filter((r) => r.userBusinessId === m.id && r.active).map((r) => r.roleName)
+                  return matches(q, m.userName, m.email, emp && employeeName(emp), m.owner ? 'dueño' : '', ...roles)
+                })
+                .map((m) => {
                 const rs = (userRoles.data ?? []).filter((r) => r.userBusinessId === m.id && r.active)
                 return (
                   <tr key={m.id}>
@@ -193,7 +204,7 @@ export default function Personal() {
             <Empty title="Sin empleados asignados a este local" />
           ) : (
             <Table head={['Nombre', 'Documento', 'Teléfono', 'Estado']}>
-              {(employees.data ?? []).map((e) => (
+              {(employees.data ?? []).filter((e) => matches(q, employeeName(e), e.documentNumber, e.phone)).map((e) => (
                 <tr key={e.id}>
                   <td className="font-semibold">{employeeName(e)}</td>
                   <td className="num text-ink-2">

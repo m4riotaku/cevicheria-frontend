@@ -7,6 +7,7 @@ import { useAction, useDeliveries, useOrders, useZones } from '../lib/queries'
 import type { Delivery, DeliveryStatus, Order } from '../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, OrderTag, PageHeader, Panel, Spinner, Table, type Tone } from '../components/ui'
 import { deliveryStatusLabel, orderStatusLabel, soles, shortTime } from '../lib/format'
+import { DateFilter, FilterBar, inRange, matches, ResultCount, SearchInput, useDateRange } from '../components/Filters'
 
 const COLS: { key: DeliveryStatus[]; title: string; tone: Tone }[] = [
   { key: ['PENDIENTE', 'ASIGNADO', 'FALLIDO'], title: 'Por despachar', tone: 'aji' },
@@ -21,6 +22,14 @@ export default function DeliveryPage() {
   const orders = useOrders({ live: true })
   const zones = useZones()
   const [zoneOpen, setZoneOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [range, setRange] = useDateRange('hoy')
+  const orderOf = (id: number) => orders.data?.find((x) => x.id === id)
+  const visible = (deliveries.data ?? []).filter((d) => {
+    // Los entregados se filtran por fecha de entrega; los pendientes y en ruta se ven siempre.
+    if (d.status === 'ENTREGADO' && !inRange(d.deliveredAt ?? d.createdAt, range)) return false
+    return matches(q, orderOf(d.orderId)?.number, d.address, d.addressReference, d.driverName, deliveryStatusLabel[d.status])
+  })
 
   const pendingSchedule = (orders.data ?? []).filter(
     (o) => o.salesChannel === 'DELIVERY' && !['ABIERTO', 'ANULADO', 'CERRADO'].includes(o.status) && !(deliveries.data ?? []).some((d) => d.orderId === o.id),
@@ -51,6 +60,11 @@ export default function DeliveryPage() {
           </div>
         </div>
       )}
+      <FilterBar>
+        <SearchInput value={q} onChange={setQ} placeholder="N.° de pedido, dirección o repartidor" />
+        <DateFilter value={range} onChange={setRange} presets={['hoy', 'ayer', '7d', '30d', 'todo', 'rango']} />
+        <ResultCount shown={visible.length} total={(deliveries.data ?? []).length} noun="envíos" />
+      </FilterBar>
       {deliveries.isLoading ? (
         <Spinner />
       ) : deliveries.isError ? (
@@ -58,7 +72,7 @@ export default function DeliveryPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           {COLS.map((c) => {
-            const list = (deliveries.data ?? []).filter((d) => c.key.includes(d.status)).sort((a, b) => b.id - a.id)
+            const list = visible.filter((d) => c.key.includes(d.status)).sort((a, b) => b.id - a.id)
             return (
               <section key={c.title} className="rounded-lg border border-line bg-surface">
                 <header className="flex items-center justify-between border-b border-line-2 px-4 py-3">
@@ -66,7 +80,8 @@ export default function DeliveryPage() {
                   <Badge tone={c.tone}>{list.length}</Badge>
                 </header>
                 <div className="space-y-3 p-3">
-                  {!list.length ? <p className="px-2 py-6 text-center text-sm text-ink-3">Vacío</p> : list.slice(0, 20).map((d) => <DeliveryCard key={d.id} d={d} o={orders.data?.find((x) => x.id === d.orderId)} />)}
+                  {!list.length ? <p className="px-2 py-6 text-center text-sm text-ink-3">Vacío</p> : list.slice(0, 30).map((d) => <DeliveryCard key={d.id} d={d} o={orderOf(d.orderId)} />)}
+                  {list.length > 30 && <p className="px-2 pb-2 text-center text-xs text-ink-3">Mostrando 30 de {list.length}. Usa la búsqueda o el periodo para acotar.</p>}
                 </div>
               </section>
             )

@@ -9,8 +9,15 @@ import { Badge, Button, ErrorNote, PageHeader, Panel, Spinner, Table } from '../
 import { BarList } from '../components/BarList'
 import { channelLabel, dateTime, methodLabel, num, orderStatusLabel, soles } from '../lib/format'
 import { receiptCode } from './Comprobantes'
+import { ColumnChart, type ColumnDatum } from '../components/ColumnChart'
+import { DateFilter, formatDateTime, inRange, parseLocal, rangeBounds, rangeLabel, useDateRange, type DateRange } from '../components/Filters'
 
 const SOLD = ['CONFIRMADO', 'PREPARANDO', 'LISTO', 'ENTREGADO', 'CERRADO']
+const ITEM_SAMPLE = 150
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 export default function Reportes() {
   const { b, br, business, branch } = useScope()
@@ -20,13 +27,20 @@ export default function Reportes() {
   const receipts = useReceipts()
   const series = useSeries()
   const shifts = useShifts()
+  const [range, setRange] = useDateRange('7d')
+  // Con un backend sin fechas en las vistas, el reporte usa todo el historial.
+  const hasDates = (receipts.data ?? []).some((r) => r.recordDate) || (orders.data ?? []).some((o) => o.recordDate)
+  const within = (value: string | null | undefined) => !hasDates || inRange(value, range)
 
-  const sold = useMemo(() => (orders.data ?? []).filter((o) => SOLD.includes(o.status)), [orders.data])
+  const ordersR = useMemo(() => (orders.data ?? []).filter((o) => within(o.recordDate)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orders.data, range, hasDates])
+  const sold = useMemo(() => ordersR.filter((o) => SOLD.includes(o.status)), [ordersR])
   const items = useQuery({
     queryKey: ['report-items', b, br, sold.map((o) => o.id).join(',')],
     enabled: !!orders.data,
     queryFn: async () => {
-      const recent = [...sold].sort((x, y) => y.id - x.id).slice(0, 120)
+      const recent = [...sold].sort((x, y) => y.id - x.id).slice(0, ITEM_SAMPLE)
       const all: OrderItem[] = []
       for (let i = 0; i < recent.length; i += 8) {
         const chunk = await Promise.all(recent.slice(i, i + 8).map((o) => api.get<OrderItem[]>(`/orders/${o.id}/items`, { businessId: b, branchId: br }).catch(() => [])))
@@ -36,10 +50,10 @@ export default function Reportes() {
     },
   })
 
-  const issued = (receipts.data ?? []).filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO')
+  const issued = (receipts.data ?? []).filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO' && within(r.recordDate))
   const totalSales = issued.reduce((t, r) => t + Number(r.total), 0)
   const avgTicket = issued.length ? totalSales / issued.length : 0
-  const verified = (payments.data ?? []).filter((p) => p.status === 'VERIFICADO' && p.direction === 'INGRESO')
+  const verified = (payments.data ?? []).filter((p) => p.status === 'VERIFICADO' && p.direction === 'INGRESO' && within(p.recordDate))
   const tips = verified.reduce((t, p) => t + Number(p.tip ?? 0), 0)
 
   const byMethod = useMemo(() => {
@@ -74,16 +88,78 @@ export default function Reportes() {
 
   const byStatus = useMemo(() => {
     const m = new Map<string, number>()
-    for (const o of orders.data ?? []) m.set(o.status, (m.get(o.status) ?? 0) + 1)
+    for (const o of ordersR) m.set(o.status, (m.get(o.status) ?? 0) + 1)
     return [...m.entries()].sort((a, z) => z[1] - a[1])
-  }, [orders.data])
+  }, [ordersR])
+
+  const byDay = useMemo<ColumnDatum[]>(() => {
+    if (!hasDates) return []
+    const sums = new Map<string, { v: number; n: number }>()
+    let first: Date | null = null
+    let last: Date | null = null
+    for (const r of issued) {
+      const d = parseLocal(r.recordDate)
+      if (!d) continue
+      const k = dayKey(d)
+      const cur = sums.get(k) ?? { v: 0, n: 0 }
+      sums.set(k, { v: cur.v + Number(r.total), n: cur.n + 1 })
+      if (!first || d < first) first = d
+      if (!last || d > last) last = d
+    }
+    const [from, to] = rangeBounds(range)
+    const start = from ?? first
+    const end = to ? new Date(to.getTime() - 1) : last
+    if (!start || !end) return []
+    const out: ColumnDatum[] = []
+    const today = dayKey(new Date())
+    for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d <= end && out.length < 400; d.setDate(d.getDate() + 1)) {
+      const k = dayKey(d)
+      const x = sums.get(k) ?? { v: 0, n: 0 }
+      out.push({
+        key: k,
+        label: String(d.getDate()),
+        title: d.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + (k === today ? ' (hoy, en curso)' : ''),
+        value: x.v,
+        hint: `${x.n} comprobantes`,
+        muted: k === today,
+      })
+    }
+    return out
+  }, [issued, range, hasDates])
+
+  const byHour = useMemo<ColumnDatum[]>(() => {
+    if (!hasDates) return []
+    const sums = Array.from({ length: 24 }, () => ({ v: 0, n: 0 }))
+    for (const r of issued) {
+      const d = parseLocal(r.recordDate)
+      if (!d) continue
+      sums[d.getHours()].v += Number(r.total)
+      sums[d.getHours()].n += 1
+    }
+    const used = sums.map((x, h) => ({ ...x, h })).filter((x) => x.n > 0)
+    if (!used.length) return []
+    const lo = Math.min(...used.map((x) => x.h))
+    const hi = Math.max(...used.map((x) => x.h))
+    return sums.slice(lo, hi + 1).map((x, i) => ({
+      key: String(lo + i),
+      label: `${lo + i}h`,
+      title: `De ${lo + i}:00 a ${lo + i}:59`,
+      value: x.v,
+      hint: `${x.n} comprobantes`,
+    }))
+  }, [issued, hasDates])
+
+  const shiftsR = (shifts.data ?? []).filter((sh) => within(sh.openedAt))
 
   function exportCsv() {
     const rows = [
-      ['Reporte de ventas', business.name, branch.name, new Date().toLocaleString('es-PE')],
+      ['Reporte de ventas', business.name, branch.name, hasDates ? rangeLabel(range) : 'Todo el historial', new Date().toLocaleString('es-PE')],
       [],
-      ['Comprobante', 'Estado', 'Subtotal', 'IGV', 'Total'],
-      ...issued.map((r) => [receiptCode(r, series.data), r.status, r.subtotal, r.tax, r.total]),
+      ['Fecha', 'Comprobante', 'Cliente', 'Documento', 'Estado', 'Subtotal', 'IGV', 'Total'],
+      ...issued.map((r) => [formatDateTime(r.recordDate), receiptCode(r, series.data), r.customerName ?? '', r.customerDocumentNumber ?? '', r.status, r.subtotal, r.tax, r.total]),
+      [],
+      ['Día', 'Ventas', 'Comprobantes'],
+      ...byDay.map((d) => [d.title, d.value, d.hint ?? '']),
       [],
       ['Medio de pago', 'Importe'],
       ...byMethod.map((x) => [x.label, x.value]),
@@ -106,7 +182,7 @@ export default function Reportes() {
     <>
       <PageHeader
         title="Reportes"
-        description={`${business.name} · ${branch.name}. Cifras calculadas con las operaciones registradas en el sistema; anulados excluidos.`}
+        description={`${business.name} · ${branch.name} · ${hasDates ? rangeLabel(range).toLowerCase() : 'todo el historial'}. Cifras calculadas con las operaciones registradas; anulados excluidos.`}
         actions={
           <>
             <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.print()}>
@@ -118,6 +194,11 @@ export default function Reportes() {
           </>
         }
       />
+      {hasDates && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+          <DateFilter value={range} onChange={setRange} />
+        </div>
+      )}
       {loading ? (
         <Spinner label="Calculando reportes" />
       ) : receipts.isError ? (
@@ -131,10 +212,21 @@ export default function Reportes() {
             <Fig label="Propinas" value={soles(tips)} sub="Separadas de la venta" last />
           </section>
 
+          {hasDates && (
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <Panel title="Ventas por día">
+                <ColumnChart data={byDay} format={soles} />
+              </Panel>
+              <Panel title="Ventas por hora">
+                <ColumnChart data={byHour} format={soles} labelEvery={1} />
+              </Panel>
+            </div>
+          )}
+
           <div className="grid gap-6 xl:grid-cols-3">
             <Panel title="Platos más vendidos" className="xl:col-span-1">
               {items.isLoading ? <Spinner /> : <BarList data={topProducts.slice(0, 10)} format={(v) => `${num(v)} u.`} empty="Aún no hay platos vendidos" />}
-              {items.data && items.data.sampled >= 120 && <p className="mt-3 text-xs text-ink-3">Calculado con los 120 pedidos más recientes.</p>}
+              {items.data && items.data.sampled >= ITEM_SAMPLE && <p className="mt-3 text-xs text-ink-3">Calculado con los {ITEM_SAMPLE} pedidos más recientes del periodo.</p>}
             </Panel>
             <Panel title="Cobros por medio de pago">
               <BarList data={byMethod} format={soles} empty="Aún no hay cobros verificados" />
@@ -149,12 +241,14 @@ export default function Reportes() {
               {!issued.length ? (
                 <p className="p-6 text-center text-sm text-ink-3">Sin comprobantes emitidos.</p>
               ) : (
-                <Table compact head={['Número', 'Subtotal', 'IGV', 'Total']}>
+                <Table compact head={hasDates ? ['Fecha', 'Número', 'Cliente', 'Total'] : ['Número', 'Subtotal', 'IGV', 'Total']}>
                   {[...issued].sort((x, y) => y.id - x.id).slice(0, 15).map((r) => (
                     <tr key={r.id}>
+                      {hasDates && <td className="num whitespace-nowrap text-ink-2">{formatDateTime(r.recordDate)}</td>}
                       <td className="num font-semibold">{receiptCode(r, series.data)}</td>
-                      <td className="num">{soles(r.subtotal)}</td>
-                      <td className="num">{soles(r.tax)}</td>
+                      {hasDates && <td className="max-w-40 truncate">{r.customerName ?? '—'}</td>}
+                      {!hasDates && <td className="num">{soles(r.subtotal)}</td>}
+                      {!hasDates && <td className="num">{soles(r.tax)}</td>}
                       <td className="num font-semibold">{soles(r.total)}</td>
                     </tr>
                   ))}
@@ -174,11 +268,11 @@ export default function Reportes() {
           </div>
 
           <Panel title="Arqueos de caja" bodyClass="p-0">
-            {!(shifts.data ?? []).length ? (
-              <p className="p-6 text-center text-sm text-ink-3">Sin turnos registrados.</p>
+            {!shiftsR.length ? (
+              <p className="p-6 text-center text-sm text-ink-3">Sin turnos en este periodo.</p>
             ) : (
               <Table head={['Apertura', 'Cierre', 'Fondo', 'Esperado', 'Contado', 'Diferencia']}>
-                {[...(shifts.data ?? [])].reverse().map((sh) => (
+                {[...shiftsR].reverse().slice(0, 31).map((sh) => (
                   <tr key={sh.id}>
                     <td>{dateTime(sh.openedAt)}</td>
                     <td>{sh.closedAt ? dateTime(sh.closedAt) : <Badge tone="limon">Abierto</Badge>}</td>
@@ -192,7 +286,7 @@ export default function Reportes() {
             )}
           </Panel>
 
-          {(s.isSuperAdmin || s.isAdmin) && <Companies />}
+          {(s.isSuperAdmin || s.isAdmin) && <Companies range={hasDates ? range : null} />}
         </div>
       )}
     </>
@@ -210,9 +304,9 @@ function Fig({ label, value, sub, last }: { label: string; value: string; sub: s
 }
 
 /** Comparativo entre las cevicherías a las que la cuenta tiene acceso. */
-function Companies() {
+function Companies({ range }: { range: DateRange | null }) {
   const q = useQuery({
-    queryKey: ['companies-report'],
+    queryKey: ['companies-report', range],
     queryFn: async () => {
       const businesses = await api.get<Business[]>('/businesses/active')
       const rows: { business: Business; branch: Branch; sales: number; receipts: number; denied: boolean }[] = []
@@ -221,7 +315,7 @@ function Companies() {
         for (const brn of branches) {
           try {
             const rs = await api.get<Receipt[]>('/billing/receipts', { businessId: biz.id, branchId: brn.id })
-            const ok = rs.filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO')
+            const ok = rs.filter((r) => r.status !== 'BORRADOR' && r.status !== 'ANULADO' && (!range || inRange(r.recordDate, range)))
             rows.push({ business: biz, branch: brn, sales: ok.reduce((t, r) => t + Number(r.total), 0), receipts: ok.length, denied: false })
           } catch {
             rows.push({ business: biz, branch: brn, sales: 0, receipts: 0, denied: true })

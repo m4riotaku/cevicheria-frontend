@@ -9,6 +9,7 @@ import type { CashMovement, Shift } from '../lib/types'
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, OrderTag, PageHeader, Panel, Select, Spinner, Table, Textarea } from '../components/ui'
 import { channelLabel, dateTime, orderStatusLabel, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
+import { DateFilter, FilterBar, FilterSelect, formatDateTime, inRange, matches, Pager, SearchInput, useDateRange, usePaged } from '../components/Filters'
 
 export default function Caja() {
   const s = useSession()
@@ -35,6 +36,17 @@ export default function Caja() {
   )
   const regName = (id: number) => registers.data?.find((r) => r.id === id)?.name ?? `Caja ${id}`
   const accName = (id: number) => accounts.data?.find((a) => a.id === id)?.name ?? `Cuenta ${id}`
+  const [mq, setMq] = useState('')
+  const [mType, setMType] = useState<'todos' | 'INGRESO' | 'EGRESO'>('todos')
+  const [mRange, setMRange] = useDateRange('hoy')
+  const movesHaveDates = (movements.data ?? []).some((m) => m.recordDate)
+  const moves = [...(movements.data ?? [])]
+    .reverse()
+    .filter((m) => mType === 'todos' || m.type.toUpperCase() === mType)
+    .filter((m) => !movesHaveDates || inRange(m.recordDate, mRange))
+    .filter((m) => matches(mq, m.concept, accName(m.financialAccountId), Number(m.amount).toFixed(2)))
+  const movesPaged = usePaged(moves, 15, `${mq}|${mType}|${JSON.stringify(mRange)}`)
+  const shiftsPaged = usePaged([...(shifts.data ?? [])].reverse(), 10)
 
   return (
     <>
@@ -134,9 +146,23 @@ export default function Caja() {
             ) : !(movements.data ?? []).length ? (
               <Empty title="Sin movimientos todavía" />
             ) : (
-              <Table head={['Concepto', 'Cuenta', 'Tipo', 'Importe']}>
-                {[...(movements.data ?? [])].reverse().slice(0, 30).map((m) => (
+              <>
+              <FilterBar className="mb-0 border-b border-line p-3">
+                <SearchInput value={mq} onChange={setMq} placeholder="Concepto, cuenta o monto" />
+                <FilterSelect label="Tipo" value={mType} onChange={setMType} options={[
+                  { value: 'todos', label: 'Ingresos y egresos' },
+                  { value: 'INGRESO', label: 'Solo ingresos' },
+                  { value: 'EGRESO', label: 'Solo egresos' },
+                ]} />
+                {movesHaveDates && <DateFilter value={mRange} onChange={setMRange} presets={['hoy', 'ayer', '7d', '30d', 'todo', 'rango']} />}
+              </FilterBar>
+              {!moves.length ? (
+                <Empty title="Ningún movimiento coincide" />
+              ) : (
+              <Table head={movesHaveDates ? ['Hora', 'Concepto', 'Cuenta', 'Tipo', 'Importe'] : ['Concepto', 'Cuenta', 'Tipo', 'Importe']}>
+                {movesPaged.slice.map((m) => (
                   <tr key={m.id}>
+                    {movesHaveDates && <td className="num whitespace-nowrap text-ink-2">{formatDateTime(m.recordDate)}</td>}
                     <td className="max-w-[220px] truncate">{m.concept}</td>
                     <td className="text-ink-2">{accName(m.financialAccountId)}</td>
                     <td>
@@ -146,6 +172,9 @@ export default function Caja() {
                   </tr>
                 ))}
               </Table>
+              )}
+              <Pager {...movesPaged} />
+              </>
             )}
           </Panel>
           <Panel title="Turnos" bodyClass="p-0">
@@ -153,7 +182,7 @@ export default function Caja() {
               <Empty title="Aún no hay turnos" />
             ) : (
               <Table head={['Caja', 'Apertura', 'Esperado', 'Contado', 'Diferencia']}>
-                {[...(shifts.data ?? [])].reverse().map((sh) => (
+                {shiftsPaged.slice.map((sh) => (
                   <tr key={sh.id}>
                     <td>{regName(sh.cashRegisterId)}</td>
                     <td className="text-ink-2">{dateTime(sh.openedAt)}</td>
@@ -170,6 +199,7 @@ export default function Caja() {
                 ))}
               </Table>
             )}
+            <Pager {...shiftsPaged} />
           </Panel>
         </div>
       )}

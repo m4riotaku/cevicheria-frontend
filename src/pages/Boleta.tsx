@@ -127,6 +127,7 @@ export default function Boleta() {
             {receiptStatusLabel[r.status]}
           </Badge>
           <p>Comprobante emitido localmente en Cevichavo. Su envío a SUNAT depende del proveedor de facturación configurado.</p>
+          <p>Este establecimiento cuenta con un <b className="text-ink-2">Libro de Reclamaciones</b> a tu disposición. Solicítalo en caja.</p>
           <WaveRule className="mx-auto" />
           <p className="font-semibold text-ink-2">¡Gracias por tu visita! Vuelve pronto por tu ceviche.</p>
         </footer>

@@ -9,6 +9,7 @@ import type { BranchProduct, Category, Ingredient, Product, SalesChannel, Wareho
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table, Textarea } from '../../components/ui'
 import { soles } from '../../lib/format'
 import { useQueryClient } from '@tanstack/react-query'
+import { FilterBar, FilterSelect, matches, Pager, ResultCount, SearchInput, usePaged } from '../../components/Filters'
 
 const CHANNELS: SalesChannel[] = ['MESA', 'LLEVAR', 'DELIVERY']
 
@@ -16,6 +17,9 @@ export default function Carta() {
   const menu = useMenu()
   const [newOpen, setNewOpen] = useState(false)
   const [seedOpen, setSeedOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('todas')
+  const [avail, setAvail] = useState<'todos' | 'si' | 'no'>('todos')
 
   const rows = useMemo(() => {
     const m = new Map<number, { product: BranchProduct['product']; area: string; byChannel: Partial<Record<SalesChannel, BranchProduct>> }>()
@@ -26,6 +30,19 @@ export default function Carta() {
     }
     return [...m.values()].sort((a, b) => (a.product.category?.name ?? '').localeCompare(b.product.category?.name ?? '') || a.product.name.localeCompare(b.product.name))
   }, [menu.data])
+  const catNames = useMemo(() => [...new Set(rows.map((r) => r.product.category?.name ?? 'Sin categoría'))], [rows])
+  const shown = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (cat !== 'todas' && (r.product.category?.name ?? 'Sin categoría') !== cat) return false
+        const blocked = Object.values(r.byChannel).every((bp) => bp?.blocked)
+        if (avail === 'si' && blocked) return false
+        if (avail === 'no' && !blocked) return false
+        return matches(q, r.product.name, r.product.category?.name, r.area, r.product.code)
+      }),
+    [rows, q, cat, avail],
+  )
+  const paged = usePaged(shown, 60, `${q}|${cat}|${avail}`)
 
   return (
     <>
@@ -43,6 +60,18 @@ export default function Carta() {
           </>
         }
       />
+      {rows.length > 0 && (
+        <FilterBar>
+          <SearchInput value={q} onChange={setQ} placeholder="Buscar plato, categoría o área" />
+          <FilterSelect label="Categoría" value={cat} onChange={setCat} options={[{ value: 'todas', label: 'Todas las categorías' }, ...catNames.map((c) => ({ value: c, label: c }))]} />
+          <FilterSelect label="Disponibilidad" value={avail} onChange={setAvail} options={[
+            { value: 'todos', label: 'Disponibles y agotados' },
+            { value: 'si', label: 'Solo disponibles' },
+            { value: 'no', label: 'Solo agotados' },
+          ]} />
+          <ResultCount shown={shown.length} total={rows.length} noun="platos" />
+        </FilterBar>
+      )}
       <Panel bodyClass="p-0">
         {menu.isLoading ? (
           <Spinner />
@@ -54,9 +83,12 @@ export default function Carta() {
           <Empty icon={<Fish className="size-5" />} title="La carta de este local está vacía" action={<Button onClick={() => setSeedOpen(true)}>Cargar carta base</Button>}>
             Agrega platos uno por uno o carga una carta base de cevichería para empezar a vender.
           </Empty>
+        ) : !shown.length ? (
+          <Empty icon={<Fish className="size-5" />} title="Ningún plato coincide">Prueba con otro nombre o categoría.</Empty>
         ) : (
+          <>
           <Table head={['Plato', 'Área', 'Mesa', 'Para llevar', 'Delivery', 'Disponible']}>
-            {rows.map((r) => (
+            {paged.slice.map((r) => (
               <tr key={r.product.id}>
                 <td>
                   <div className="flex items-center gap-3">
@@ -77,6 +109,8 @@ export default function Carta() {
               </tr>
             ))}
           </Table>
+          <Pager {...paged} />
+          </>
         )}
       </Panel>
       <NewDish open={newOpen} onClose={() => setNewOpen(false)} />

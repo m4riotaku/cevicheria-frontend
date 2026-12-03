@@ -60,6 +60,7 @@ export function Terminos() {
         <ul>
           <li>Cevichavo emite comprobantes locales. Su validez tributaria depende de que el negocio configure un proveedor de facturación electrónica autorizado ante SUNAT; mientras tanto, son representaciones internas.</li>
           <li>Cada negocio es responsable de sus obligaciones tributarias, de consumo (incluido contar con su Libro de Reclamaciones, físico o virtual) y de protección de datos frente a sus clientes y personal.</li>
+          <li>Según el Reglamento del Libro de Reclamaciones (D.S. N.° 011-2011-PCM, modificado por D.S. N.° 101-2022-PCM), cada local debe exhibir el aviso del libro en un lugar visible. Indecopi ofrece gratis la herramienta «Tu Libro de Reclamaciones» para generar la hoja y el aviso. Las boletas de Cevichavo recuerdan al cliente que puede pedirlo en caja.</li>
         </ul>
       </section>
       <section>
