@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { isValidRuc } from '../lib/peru'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, KeyRound, LogOut, Plus, Search, ShieldCheck, UserCog, Users } from 'lucide-react'
@@ -256,7 +257,7 @@ function bizBody(b: Business, patch: Partial<Business>) {
 
 function BusinessData({ b }: { b: Business }) {
   const [f, setF] = useState({ name: b.name, legalName: b.legalName ?? '', ruc: b.ruc ?? '', businessFormat: b.businessFormat ?? '' })
-  const rucOk = !f.ruc || /^(10|15|17|20)\d{9}$/.test(f.ruc)
+  const rucOk = !f.ruc || isValidRuc(f.ruc)
   const save = useAction(() => api.put(`/businesses/${b.id}`, bizBody(b, f)), { invalidate: [['platform-businesses']], success: 'Datos actualizados' })
   const dirty = f.name !== b.name || f.legalName !== (b.legalName ?? '') || f.ruc !== (b.ruc ?? '') || f.businessFormat !== (b.businessFormat ?? '')
   return (
@@ -264,7 +265,7 @@ function BusinessData({ b }: { b: Business }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nombre comercial">{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
         <Field label="Razón social">{(id) => <Input id={id} value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} />}</Field>
-        <Field label="RUC" error={rucOk ? undefined : 'RUC de 11 dígitos que empieza en 10, 15, 17 o 20.'}>
+        <Field label="RUC" error={rucOk ? undefined : 'RUC no válido: 11 dígitos y dígito verificador correcto.'}>
           {(id) => <Input id={id} value={f.ruc} maxLength={11} inputMode="numeric" onChange={(e) => setF({ ...f, ruc: e.target.value.trim() })} />}
         </Field>
         <Field label="Formato">{(id) => <Input id={id} value={f.businessFormat} onChange={(e) => setF({ ...f, businessFormat: e.target.value })} placeholder="Cevichería" />}</Field>

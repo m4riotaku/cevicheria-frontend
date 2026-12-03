@@ -11,6 +11,7 @@ import type { Account, Bill, BillItem, Order, OrderItem, Payment, PaymentApplica
 import { Badge, Button, cx, ErrorNote, Field, Input, OrderTag, Panel, Segmented, Select, Spinner } from '../components/ui'
 import { channelLabel, methodLabel, orderStatusLabel, round2, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
+import { BOLETA_ID_THRESHOLD, isValidDni, isValidForeignId, isValidRuc } from '../lib/peru'
 
 // Yape y Plin usan sus logos oficiales: el negocio coloca los archivos que entregan esas apps
 // en public/pagos/ (yape.png y plin.png). Si faltan, el botón muestra solo el nombre.
@@ -370,14 +371,23 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
     enabled: s.can('FACTURAR'),
   })
 
+  const needsId = kind === 'BOLETA' && Number(bill.total) > BOLETA_ID_THRESHOLD
   const invalid =
     kind === 'FACTURA'
-      ? !/^\d{11}$/.test(doc) || !name.trim()
-        ? 'La factura necesita RUC de 11 dígitos y razón social.'
-        : null
-      : doc && docType === 'DNI' && !/^\d{8}$/.test(doc)
-        ? 'El DNI tiene 8 dígitos.'
-        : null
+      ? !name.trim()
+        ? 'La factura necesita la razón social del cliente.'
+        : !isValidRuc(doc)
+          ? 'El RUC no es válido: revisa los 11 dígitos (empieza con 10 o 20).'
+          : null
+      : needsId && (!name.trim() || !doc.trim())
+        ? `La boleta supera S/ ${BOLETA_ID_THRESHOLD}: SUNAT exige nombre y documento del cliente.`
+        : doc && docType === 'DNI' && !isValidDni(doc)
+          ? 'El DNI tiene 8 dígitos.'
+          : doc && docType === 'RUC' && !isValidRuc(doc)
+            ? 'El RUC no es válido.'
+            : doc && (docType === 'CE' || docType === 'Pasaporte') && !isValidForeignId(doc)
+              ? 'El documento debe tener entre 6 y 12 letras o números.'
+              : null
 
   async function closeOrder() {
     if (order.status !== 'ENTREGADO') return false
@@ -508,15 +518,16 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
                   <Select id={id} value={docType} onChange={(e) => setDocType(e.target.value)}>
                     <option>DNI</option>
                     <option>CE</option>
+                    <option>Pasaporte</option>
                   </Select>
                 )}
               </Field>
-              <Field label="Número (opcional)">{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" />}</Field>
+              <Field label={needsId ? 'Número (obligatorio)' : 'Número (opcional)'} hint={needsId ? `Boleta mayor a S/ ${BOLETA_ID_THRESHOLD}` : undefined}>{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" />}</Field>
             </div>
           ) : (
             <Field label="RUC">{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" maxLength={11} />}</Field>
           )}
-          <Field label={kind === 'FACTURA' ? 'Razón social' : 'Nombre del cliente'} hint={kind === 'BOLETA' ? 'Vacío = CLIENTE VARIOS' : undefined}>
+          <Field label={kind === 'FACTURA' ? 'Razón social' : 'Nombre del cliente'} hint={kind === 'BOLETA' ? (needsId ? 'Obligatorio en boletas mayores a S/ 700' : 'Vacío = CLIENTE VARIOS') : undefined}>
             {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Field label="Dirección (opcional)">{(id) => <Input id={id} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
