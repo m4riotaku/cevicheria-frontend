@@ -370,6 +370,17 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
     queryFn: async () => (await api.get<Receipt[]>('/billing/receipts', { businessId: b, branchId: br })).find((r) => r.orderBillId === bill.id && r.status !== 'ANULADO') ?? null,
     enabled: s.can('FACTURAR'),
   })
+  // Si un intento anterior dejó un borrador, su serie y número ya están reservados: se termina ese mismo.
+  const draft = existing.data?.status === 'BORRADOR' ? existing.data : null
+  const draftSeries = draft ? (series.data ?? []).find((x) => x.id === draft.receiptSeriesId) : undefined
+  useEffect(() => {
+    const t = draftSeries?.type?.toUpperCase()
+    if (t === 'BOLETA' || t === 'FACTURA') {
+      setKind(t)
+      setSeriesId(String(draftSeries!.id))
+      setDocType(t === 'FACTURA' ? 'RUC' : 'DNI')
+    }
+  }, [draftSeries?.id])
 
   const needsId = kind === 'BOLETA' && Number(bill.total) > BOLETA_ID_THRESHOLD
   const invalid =
@@ -420,12 +431,11 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
             address: [branch.address, branch.district].filter(Boolean).join(', ') || null, ubigeoCode: branch.ubigeoCode ?? null,
           }),
         )
-        await ensure(() => api.get(`/billing/receipts/${r!.id}/customer-snapshot`, { businessId: b, branchId: br }), () =>
-          api.post('/billing/receipt-customers', {
-            businessId: b, branchId: br, salesReceiptId: r!.id, customerName: name.trim() || 'CLIENTE VARIOS',
-            documentType: doc ? (kind === 'FACTURA' ? 'RUC' : docType) : null, documentNumber: doc || null, address: address.trim() || null,
-          }),
-        )
+        // Se envía siempre: si un intento anterior fue rechazado, el borrador se corrige con lo que hay en pantalla.
+        await api.post('/billing/receipt-customers', {
+          businessId: b, branchId: br, salesReceiptId: r.id, customerName: name.trim() || 'CLIENTE VARIOS',
+          documentType: doc ? (kind === 'FACTURA' ? 'RUC' : docType) : null, documentNumber: doc || null, address: address.trim() || null,
+        })
         r = await api.put<Receipt>(`/billing/receipts/${r.id}/issue-local`, undefined, { businessId: b, branchId: br })
       }
       let closed = false
@@ -497,11 +507,17 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
         <div className="flex items-center gap-3 rounded-md bg-limon-bg px-4 py-3 text-limon-ink">
           <Check className="size-5" /> <span className="font-semibold">Cuenta pagada. Emite el comprobante para terminar la venta.</span>
         </div>
-        <Segmented value={kind} onChange={(k) => { setKind(k); setDocType(k === 'FACTURA' ? 'RUC' : 'DNI') }} options={[{ value: 'BOLETA', label: 'Boleta' }, { value: 'FACTURA', label: 'Factura' }]} />
+        {draftSeries ? (
+          <p className="text-sm text-ink-2">
+            Hay un intento anterior sin terminar: se completará la {kind.toLowerCase()} {draftSeries.series}-{String(draft!.number).padStart(8, '0')} con los datos que corrijas abajo.
+          </p>
+        ) : (
+          <Segmented value={kind} onChange={(k) => { setKind(k); setDocType(k === 'FACTURA' ? 'RUC' : 'DNI') }} options={[{ value: 'BOLETA', label: 'Boleta' }, { value: 'FACTURA', label: 'Factura' }]} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Serie">
             {(id) => (
-              <Select id={id} value={sid} onChange={(e) => setSeriesId(e.target.value)}>
+              <Select id={id} value={sid} disabled={!!draftSeries} onChange={(e) => setSeriesId(e.target.value)}>
                 {!list.length && <option value="">Sin series de {kind.toLowerCase()}</option>}
                 {list.map((x) => (
                   <option key={x.id} value={x.id}>
