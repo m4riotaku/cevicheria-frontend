@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { ArrowLeft, Banknote, Check, CreditCard, FileCheck2, Landmark, Smartphone } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, CreditCard, FileCheck2, Landmark } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage, opKey } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
@@ -12,13 +12,24 @@ import { Badge, Button, cx, ErrorNote, Field, Input, OrderTag, Panel, Segmented,
 import { channelLabel, methodLabel, orderStatusLabel, round2, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
 
-const METHODS: { m: PaymentMethod; icon: typeof Banknote }[] = [
+// Yape y Plin usan sus logos oficiales: el negocio coloca los archivos que entregan esas apps
+// en public/pagos/ (yape.png y plin.png). Si faltan, el botón muestra solo el nombre.
+const METHODS: { m: PaymentMethod; icon?: typeof Banknote; logo?: string }[] = [
   { m: 'EFECTIVO', icon: Banknote },
-  { m: 'YAPE', icon: Smartphone },
-  { m: 'PLIN', icon: Smartphone },
+  { m: 'YAPE', logo: '/pagos/yape.png' },
+  { m: 'PLIN', logo: '/pagos/plin.png' },
   { m: 'TARJETA', icon: CreditCard },
   { m: 'TRANSFERENCIA', icon: Landmark },
 ]
+
+function MethodMark({ icon: Icon, logo, label }: { icon?: typeof Banknote; logo?: string; label: string }) {
+  const [failed, setFailed] = useState(false)
+  if (logo && !failed) {
+    return <img src={logo} alt="" aria-hidden className="h-6 w-auto max-w-14 rounded-sm object-contain" onError={() => setFailed(true)} title={label} />
+  }
+  if (Icon) return <Icon className="size-5" />
+  return <span aria-hidden className="h-5" />
+}
 
 export default function Cobro() {
   const { orderId: idParam } = useParams()
@@ -264,7 +275,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
     <Panel title="Registrar pago">
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {METHODS.map(({ m, icon: Icon }) => (
+          {METHODS.map(({ m, icon, logo }) => (
             <button
               key={m}
               onClick={() => {
@@ -277,7 +288,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
                 method === m ? 'border-cobalt bg-cobalt-50 text-cobalt' : 'border-line bg-surface text-ink-2 hover:border-cobalt/40',
               )}
             >
-              <Icon className="size-5" /> {methodLabel[m].replace(' (POS)', '')}
+              <MethodMark icon={icon} logo={logo} label={methodLabel[m]} /> {methodLabel[m].replace(' (POS)', '')}
             </button>
           ))}
         </div>
