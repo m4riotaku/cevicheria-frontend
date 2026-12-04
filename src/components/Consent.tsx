@@ -1,3 +1,4 @@
+import { api } from '../lib/api'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
@@ -5,24 +6,11 @@ import { useSession } from '../lib/session'
 import { LEGAL_VERSION } from '../pages/Legal'
 import { Button } from './ui'
 
-const key = (userId: number) => `cevichavo.consent.${userId}.${LEGAL_VERSION}`
-
-export function hasConsent(userId: number | undefined) {
-  if (!userId) return true
-  try {
-    return localStorage.getItem(key(userId)) !== null
-  } catch {
-    return true
-  }
-}
-
-/**
- * Aceptación de términos y privacidad en el primer ingreso de cada usuario.
- * Se guarda en este navegador; el backend aún no tiene una tabla de consentimientos (ver docs/DESPLIEGUE.md).
- */
 export default function ConsentGate({ onAccept }: { onAccept: () => void }) {
   const s = useSession()
   const [checked, setChecked] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-abyss/60 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="consent-title" className="w-full max-w-md rounded-lg bg-surface p-6 shadow-pop">
@@ -47,18 +35,20 @@ export default function ConsentGate({ onAccept }: { onAccept: () => void }) {
             .
           </span>
         </label>
+        <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => s.logout()}>
             Salir
           </Button>
           <Button
-            disabled={!checked}
-            onClick={() => {
-              try {
-                if (s.user) localStorage.setItem(key(s.user.id), new Date().toISOString())
-              } catch {
-                /* noop */
-              }
+            disabled={!checked || busy}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true)
+              setError('')
+              try { await api.post('/auth/consent?version=' + LEGAL_VERSION) }
+              catch { setError('No se pudo registrar la aceptación. Inténtalo otra vez.'); return }
+              finally { setBusy(false) }
               onAccept()
             }}
           >

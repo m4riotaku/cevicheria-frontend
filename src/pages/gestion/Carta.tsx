@@ -4,17 +4,20 @@ import { categoryIcon } from '../../components/Sea'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction, useAreas, useCategories, useMenu } from '../../lib/queries'
-import { loadSampleMenu, stockIn } from '../../lib/setup'
-import type { BranchProduct, Category, Ingredient, Product, SalesChannel, Warehouse } from '../../lib/types'
+import { loadSampleMenu } from '../../lib/setup'
+import type { BranchProduct, Ingredient, SalesChannel } from '../../lib/types'
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table, Textarea } from '../../components/ui'
 import { soles } from '../../lib/format'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FilterBar, FilterSelect, matches, Pager, ResultCount, SearchInput, usePaged } from '../../components/Filters'
 
 const CHANNELS: SalesChannel[] = ['MESA', 'LLEVAR', 'DELIVERY']
 
 export default function Carta() {
   const menu = useMenu()
+  const cats = useCategories()
+  const [edit, setEdit] = useState<{id:number; name:string; categoryId:number; active:boolean} | null>(null)
+  const save = useAction(() => api.put('/products/' + edit!.id, {name: edit!.name.trim(), categoryId: edit!.categoryId, active: edit!.active}), {invalidate:[['menu']], success:'Plato actualizado', onSuccess:() => setEdit(null)})
   const [newOpen, setNewOpen] = useState(false)
   const [seedOpen, setSeedOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -94,7 +97,7 @@ export default function Carta() {
                   <div className="flex items-center gap-3">
                     <CatIcon name={r.product.category?.name} />
                     <div>
-                      <p className="font-semibold">{r.product.name}</p>
+                      <button className="font-semibold text-cobalt" onClick={() => setEdit({id:r.product.id,name:r.product.name,categoryId:r.product.category?.id ?? 0,active:r.product.active !== false})}>{r.product.name} · Editar</button>
                       <p className="text-xs text-ink-3">{r.product.category?.name ?? 'Sin categoría'}</p>
                     </div>
                   </div>
@@ -113,6 +116,14 @@ export default function Carta() {
           </>
         )}
       </Panel>
+      <Dialog open={!!edit} onClose={() => setEdit(null)} title="Editar plato">
+        {edit && <div className="space-y-4">
+          <Field label="Nombre">{id => <Input id={id} value={edit.name} onChange={e => setEdit({...edit,name:e.target.value})}/>}</Field>
+          <Field label="Categoría">{id => <Select id={id} value={edit.categoryId} onChange={e => setEdit({...edit,categoryId:Number(e.target.value)})}><option value={0}>Elige categoría</option>{cats.data?.filter(c => c.active && c.type === 'PRODUCTO').map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</Select>}</Field>
+          <label className="flex gap-2"><input type="checkbox" checked={edit.active} onChange={e => setEdit({...edit,active:e.target.checked})}/>Activo en la carta del negocio</label>
+          <Button disabled={!edit.name.trim() || !edit.categoryId} loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar</Button>
+        </div>}
+      </Dialog>
       <NewDish open={newOpen} onClose={() => setNewOpen(false)} />
       <SeedMenu open={seedOpen} onClose={() => setSeedOpen(false)} />
     </>
@@ -191,32 +202,21 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [img, setImg] = useState('')
   const [area, setArea] = useState('')
   const [prices, setPrices] = useState<Record<SalesChannel, string>>({ MESA: '', LLEVAR: '', DELIVERY: '' })
-  const [stock, setStock] = useState('50')
+  const [parts, setParts] = useState([{id: '', qty: '1'}])
+  const ingredients = useQuery({queryKey: ['ingredients', b], queryFn: () => api.get<Ingredient[]>('/ingredients/active', {businessId: b}), enabled: open})
   const productCats = (cats.data ?? []).filter((c) => c.type === 'PRODUCTO' && c.active)
   const activeAreas = (areas.data ?? []).filter((a) => a.active)
   const areaId = area || String(activeAreas[0]?.id ?? '')
 
   const act = useAction(
     async () => {
-      let categoryId = Number(cat)
-      if (!categoryId) {
-        const c = await api.post<Category>('/categories', { business: { id: b }, name: newCat.trim() || 'Carta', type: 'PRODUCTO', active: true })
-        categoryId = c.id
-      }
-      const code = `P${Date.now().toString(36).toUpperCase()}`
-      const product = await api.post<Product>('/products', { businessId: b, name: name.trim(), code, type: 'PREPARADO', categoryId, directIngredientId: null, saleUnit: 'UND', imageUrl: img.trim() || null, taxCode: '10', description: desc.trim() || null })
-      const insumoCat = (cats.data ?? []).find((c) => c.type === 'INSUMO') ?? (await api.post<Category>('/categories', { business: { id: b }, name: 'Preparaciones', type: 'INSUMO', active: true }))
-      const ing = await api.post<Ingredient>('/ingredients', { business: { id: b }, name: `Porción ${name.trim()}`, code: `I${code.slice(1)}`, baseUnit: 'UND', active: true, perishable: true, category: { id: insumoCat.id } })
-      const recipe = await api.post<{ id: number }>('/recipes', { business: { id: b }, product: { id: product.id }, version: 1, servings: 1, yieldRatio: 1, active: true, instructions: 'Receta base: 1 porción.' })
-      await api.post('/recipe-ingredients', { business: { id: b }, recipe: { id: recipe.id }, ingredient: { id: ing.id }, baseQuantity: 1 })
-      for (const c of CHANNELS) {
-        if (prices[c] === '') continue
-        await api.post('/branch-products', { business: { id: b }, branch: { id: br }, product: { id: product.id }, preparationArea: { id: Number(areaId) }, salesChannel: c, price: Number(prices[c]), taxTreatmentCode: '10', visible: true, blocked: false })
-      }
-      if (Number(stock) > 0) {
-        const wh = (await api.get<Warehouse[]>(`/warehouses/branch/${br}`, { businessId: b })).find((w) => w.active)
-        if (wh) await stockIn(b, br, wh.id, [{ ingredientId: ing.id, qty: Number(stock), unitCost: Math.round(Number(prices.MESA || prices.LLEVAR || 10) * 35) / 100 }], `Stock inicial ${name.trim()}`)
-      }
+      await api.post('/menu/dishes', {
+        businessId: b, branchId: br, name: name.trim(), code: 'P' + crypto.randomUUID().slice(0, 12),
+        categoryId: cat ? Number(cat) : null, categoryName: newCat.trim(), areaId: Number(areaId),
+        description: desc.trim() || null, imageUrl: img.trim() || null,
+        parts: parts.map(p => ({ingredientId: Number(p.id), quantity: Number(p.qty)})),
+        prices: Object.fromEntries(CHANNELS.filter(c => prices[c] !== '').map(c => [c, Number(prices[c])]))
+      })
     },
     {
       invalidate: [['menu'], ['categories']],
@@ -224,6 +224,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: ['balances'] })
         setName('')
+        setParts([{id: '', qty: '1'}])
         setDesc('')
         setImg('')
         setPrices({ MESA: '', LLEVAR: '', DELIVERY: '' })
@@ -232,7 +233,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
     },
   )
 
-  const valid = name.trim() && areaId && CHANNELS.some((c) => prices[c] !== '' && Number(prices[c]) >= 0) && (cat || newCat.trim())
+  const valid = parts.every(p => p.id && Number(p.qty) > 0) && new Set(parts.map(p => p.id)).size === parts.length && name.trim() && areaId && CHANNELS.some((c) => prices[c] !== '' && Number(prices[c]) >= 0) && (cat || newCat.trim())
 
   return (
     <Dialog
@@ -303,9 +304,16 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <Field label="Descripción" className="sm:col-span-2">{(id) => <Textarea id={id} value={desc} onChange={(e) => setDesc(e.target.value)} />}</Field>
         <Field label="URL de foto (opcional)">{(id) => <Input id={id} value={img} onChange={(e) => setImg(e.target.value)} placeholder="https://…" />}</Field>
-        <Field label="Porciones en stock" hint="Se registra como compra para que el plato se pueda vender.">
-          {(id) => <Input id={id} type="number" min={0} value={stock} onChange={(e) => setStock(e.target.value)} />}
-        </Field>
+        <div className="space-y-2 sm:col-span-2"><p className="font-semibold">Receta por plato</p>
+          {parts.map((part, i) => <div key={i} className="flex gap-2">
+            <Select aria-label="Insumo" value={part.id} onChange={e => setParts(parts.map((p,j) => i === j ? {...p,id:e.target.value} : p))}>
+              <option value="">Elegir insumo</option>{ingredients.data?.map(x => <option key={x.id} value={x.id}>{x.name} ({x.baseUnit})</option>)}
+            </Select>
+            <Input aria-label="Cantidad por plato" type="number" min="0" step="any" value={part.qty} onChange={e => setParts(parts.map((p,j) => i === j ? {...p,qty:e.target.value} : p))}/>
+            {parts.length > 1 && <Button variant="ghost" onClick={() => setParts(parts.filter((_,j) => j !== i))}>Quitar</Button>}
+          </div>)}
+          <Button variant="secondary" onClick={() => setParts([...parts,{id:'',qty:'1'}])}>Añadir insumo</Button>
+        </div>
       </div>
     </Dialog>
   )

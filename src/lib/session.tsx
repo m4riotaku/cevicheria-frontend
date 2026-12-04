@@ -94,6 +94,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(clear)
   }, [clear])
 
+  useEffect(() => {
+    const channel = new BroadcastChannel('cevichavo.session')
+    const requestId = crypto.randomUUID()
+    channel.onmessage = ({data}) => {
+      if (data.kind === 'request' && getToken()) channel.postMessage({kind: 'session', requestId: data.requestId, token: getToken(), scope: readScope()})
+      if (data.kind === 'session' && data.requestId === requestId && !getToken()) {
+        setToken(data.token)
+        setTok(data.token)
+        setScopeState(data.scope)
+        if (data.scope) sessionStorage.setItem(SCOPE_KEY, JSON.stringify(data.scope))
+      }
+      if (data.kind === 'logout' && data.token === getToken()) clear()
+    }
+    if (!getToken()) channel.postMessage({kind: 'request', requestId})
+    return () => channel.close()
+  }, [clear])
+
   const me = useQuery({
     queryKey: ['me', token],
     queryFn: () => api.get<AuthUser>('/auth/me'),
@@ -136,6 +153,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       /* el token pudo expirar */
     }
+    const channel = new BroadcastChannel('cevichavo.session')
+    channel.postMessage({kind: 'logout', token: getToken()})
+    channel.close()
     clear()
   }, [clear])
 

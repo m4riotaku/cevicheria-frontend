@@ -358,6 +358,18 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   const [name, setName] = useState('')
   const [docType, setDocType] = useState('DNI')
   const [doc, setDoc] = useState('')
+  const [looking, setLooking] = useState(false)
+  const lookupKey = useRef('')
+  useEffect(() => { lookupKey.current = [b, br, docType, doc].join('/') }, [b, br, docType, doc])
+  async function lookup() {
+    const key = lookupKey.current
+    setLooking(true)
+    try {
+      const buyer = await api.get<{name: string; address: string}>('/billing/document-lookup', { businessId: b, branchId: br, type: docType, number: doc })
+      if (lookupKey.current === key) { setName(buyer.name); setAddress(buyer.address) }
+    } catch { toast.error('Consulta no disponible. Puedes ingresar los datos manualmente.') }
+    finally { setLooking(false) }
+  }
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -438,13 +450,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
         })
         r = await api.put<Receipt>(`/billing/receipts/${r.id}/issue-local`, undefined, { businessId: b, branchId: br })
       }
-      let closed = false
-      try {
-        closed = await closeOrder()
-      } catch (e) {
-        toast.message('Comprobante emitido. El pedido se cerrará cuando entregues todos los platos.', { description: errorMessage(e) })
-      }
-      toast.success(closed ? 'Venta completa: comprobante emitido y pedido cerrado' : 'Comprobante emitido')
+      toast.success('Comprobante emitido')
       qc.invalidateQueries({ queryKey: ['receipts'] })
       qc.invalidateQueries({ queryKey: ['orders'] })
       qc.invalidateQueries({ queryKey: ['tables'] })
@@ -543,6 +549,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
           ) : (
             <Field label="RUC">{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" maxLength={11} />}</Field>
           )}
+           {['DNI', 'RUC'].includes(docType) && <Button variant="secondary" loading={looking} disabled={looking || !(docType === 'RUC' ? isValidRuc(doc) : isValidDni(doc))} onClick={lookup}>Consultar {docType}</Button>}
           <Field label={kind === 'FACTURA' ? 'Razón social' : 'Nombre del cliente'} hint={kind === 'BOLETA' ? (needsId ? 'Obligatorio en boletas mayores a S/ 700' : 'Vacío = CLIENTE VARIOS') : undefined}>
             {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
