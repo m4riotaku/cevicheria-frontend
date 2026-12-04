@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PackagePlus } from 'lucide-react'
+import { PackagePlus, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction } from '../../lib/queries'
 import { stockIn } from '../../lib/setup'
-import type { Ingredient, InventoryBalance, Warehouse } from '../../lib/types'
+import type { Ingredient, InventoryBalance, Supplier, Warehouse } from '../../lib/types'
 import { Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
 import { num, soles } from '../../lib/format'
+import { localDate } from '../../lib/dates'
 import { FilterBar, FilterSelect, matches, ResultCount, SearchInput } from '../../components/Filters'
 
 export default function Inventario() {
   const { b, br } = useScope()
   const [open, setOpen] = useState(false)
+  const [waste, setWaste] = useState(false)
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
   const list = [...(balances.data ?? [])].sort((x, y) => Number(x.quantity) - Number(y.quantity))
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
@@ -29,7 +31,12 @@ export default function Inventario() {
       <PageHeader
         title="Inventario"
         description={`Existencias por almacén valorizadas a costo promedio: ${soles(value)}. Las ventas descuentan stock al enviar la comanda.`}
-        actions={<Button icon={<PackagePlus className="size-4" />} onClick={() => setOpen(true)}>Registrar ingreso</Button>}
+        actions={
+          <>
+            <Button variant="secondary" icon={<Trash2 className="size-4" />} onClick={() => setWaste(true)}>Registrar merma</Button>
+            <Button icon={<PackagePlus className="size-4" />} onClick={() => setOpen(true)}>Registrar ingreso</Button>
+          </>
+        }
       />
       {low.length > 0 && (
         <div className="mb-5 rounded-lg border border-chicha/30 bg-chicha-bg px-4 py-3 text-sm text-chicha-ink">
@@ -83,6 +90,7 @@ export default function Inventario() {
         )}
       </Panel>
       <StockDialog open={open} onClose={() => setOpen(false)} />
+      <WasteDialog open={waste} onClose={() => setWaste(false)} balances={list} />
     </>
   )
 }
@@ -124,20 +132,40 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   const { b, br } = useScope()
   const ingredients = useQuery({ queryKey: ['ingredients', b], queryFn: () => api.get<Ingredient[]>('/ingredients/active', { businessId: b }), enabled: open })
   const warehouses = useQuery({ queryKey: ['warehouses', b, br], queryFn: () => api.get<Warehouse[]>(`/warehouses/branch/${br}`, { businessId: b }), enabled: open })
+  const suppliers = useQuery({ queryKey: ['suppliers', b], queryFn: () => api.get<Supplier[]>('/suppliers', { businessId: b }), enabled: open })
   const [ing, setIng] = useState('')
   const [wh, setWh] = useState('')
+  const [sup, setSup] = useState('')
+  const [docType, setDocType] = useState<'BOLETA' | 'FACTURA' | 'OTRO'>('BOLETA')
+  const [series, setSeries] = useState('')
+  const [number, setNumber] = useState('')
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
+  const [due, setDue] = useState('')
   const whId = wh || String(warehouses.data?.find((w) => w.active)?.id ?? '')
-  const act = useAction(() => stockIn(b, br, Number(whId), [{ ingredientId: Number(ing), qty: Number(qty), unitCost: Number(cost) }], 'Ingreso registrado desde Inventario'), {
-    invalidate: [['balances']],
-    success: 'Ingreso registrado como compra confirmada',
-    onSuccess: () => {
-      setQty('')
-      setCost('')
-      onClose()
+  const activeSuppliers = (suppliers.data ?? []).filter((x) => x.active)
+  const supId = sup || String(activeSuppliers[0]?.id ?? '')
+  const ingredient = ingredients.data?.find((i) => String(i.id) === ing)
+  const needsDue = !!ingredient?.perishable
+  const today = localDate()
+  const badDue = due !== '' && due < today
+  const act = useAction(
+    () =>
+      stockIn(b, br, Number(whId), [{ ingredientId: Number(ing), qty: Number(qty), unitCost: Number(cost), dueOn: due || null }], 'Ingreso registrado desde Inventario', {
+        supplierId: supId ? Number(supId) : null, type: docType, series, number,
+      }),
+    {
+      invalidate: [['balances']],
+      success: 'Ingreso registrado: subió el stock y se creó el lote',
+      onSuccess: () => {
+        setQty('')
+        setCost('')
+        setDue('')
+        setNumber('')
+        onClose()
+      },
     },
-  })
+  )
   return (
     <Dialog
       open={open}
@@ -148,7 +176,11 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={() => act.mutate(undefined)} loading={act.isPending} disabled={!ing || !whId || !(Number(qty) > 0) || cost === ''}>
+          <Button
+            onClick={() => act.mutate(undefined)}
+            loading={act.isPending}
+            disabled={!ing || !whId || !(Number(qty) > 0) || cost === '' || Number(cost) < 0 || (needsDue && !due) || badDue}
+          >
             Registrar
           </Button>
         </>
@@ -167,7 +199,19 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             </Select>
           )}
         </Field>
-        <Field label="Almacén" className="sm:col-span-2">
+        <Field label="Proveedor">
+          {(id) => (
+            <Select id={id} value={supId} onChange={(e) => setSup(e.target.value)}>
+              {!activeSuppliers.length && <option value="">Proveedor general</option>}
+              {activeSuppliers.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Almacén">
           {(id) => (
             <Select id={id} value={whId} onChange={(e) => setWh(e.target.value)}>
               {(warehouses.data ?? []).filter((w) => w.active).map((w) => (
@@ -178,10 +222,111 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             </Select>
           )}
         </Field>
-        <Field label="Cantidad">{(id) => <Input id={id} type="number" min={0} value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
+        <Field label="Comprobante del proveedor">
+          {(id) => (
+            <Select id={id} value={docType} onChange={(e) => setDocType(e.target.value as typeof docType)}>
+              <option value="BOLETA">Boleta</option>
+              <option value="FACTURA">Factura</option>
+              <option value="OTRO">Sin comprobante (mercado)</option>
+            </Select>
+          )}
+        </Field>
+        <div className="grid grid-cols-[90px_1fr] gap-2">
+          <Field label="Serie">{(id) => <Input id={id} value={series} maxLength={4} placeholder="B001" onChange={(e) => setSeries(e.target.value.toUpperCase())} />}</Field>
+          <Field label="Número">{(id) => <Input id={id} value={number} maxLength={8} inputMode="numeric" placeholder="1234" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} />}</Field>
+        </div>
+        <Field label={`Cantidad${ingredient ? ` (${ingredient.baseUnit})` : ''}`}>{(id) => <Input id={id} type="number" min={0} step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
         <Field label="Costo unitario (S/)">{(id) => <Input id={id} type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} />}</Field>
+        <Field label={needsDue ? 'Vence el' : 'Vence el (opcional)'} hint={badDue ? 'La fecha ya pasó.' : needsDue ? 'Insumo perecible: sin vencimiento no se puede aplicar FEFO.' : undefined}>
+          {(id) => <Input id={id} type="date" min={today} value={due} onChange={(e) => setDue(e.target.value)} />}
+        </Field>
       </div>
-      <p className="mt-4 text-sm text-ink-3">Se registra como compra confirmada al proveedor activo del negocio; así el sistema actualiza saldo, lote y costo promedio.</p>
+      <p className="mt-4 text-sm text-ink-3">Se registra como compra confirmada: sube el saldo, crea el lote con su vencimiento y recalcula el costo promedio.</p>
+    </Dialog>
+  )
+}
+
+function WasteDialog({ open, onClose, balances }: { open: boolean; onClose: () => void; balances: InventoryBalance[] }) {
+  const { b, br } = useScope()
+  const [ing, setIng] = useState('')
+  const [qty, setQty] = useState('')
+  const [reason, setReason] = useState('Malogrado')
+  const [detail, setDetail] = useState('')
+  const options = balances
+    .filter((x) => Number(x.quantity) > 0)
+    .reduce<{ id: number; name: string; unit?: string; qty: number }[]>((acc, x) => {
+      const found = acc.find((a) => a.id === x.ingredient.id)
+      if (found) found.qty += Number(x.quantity)
+      else acc.push({ id: x.ingredient.id, name: x.ingredient.name, unit: x.ingredient.baseUnit, qty: Number(x.quantity) })
+      return acc
+    }, [])
+    .sort((x, y) => x.name.localeCompare(y.name))
+  const chosen = options.find((o) => String(o.id) === ing)
+  const tooMuch = !!chosen && Number(qty) > chosen.qty
+  const act = useAction(
+    () =>
+      api.post<{ ingredientName: string; cost: number }>('/inventory-waste', {
+        businessId: b, branchId: br, ingredientId: Number(ing), quantity: Number(qty), reason: [reason, detail.trim()].filter(Boolean).join(': '),
+      }),
+    {
+      invalidate: [['balances']],
+      success: 'Merma registrada en el kardex',
+      onSuccess: () => {
+        setQty('')
+        setDetail('')
+        onClose()
+      },
+    },
+  )
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Registrar merma"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={() => act.mutate(undefined)} loading={act.isPending} disabled={!ing || !(Number(qty) > 0) || tooMuch}>
+            Registrar merma
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Insumo" className="sm:col-span-2">
+          {(id) => (
+            <Select id={id} value={ing} onChange={(e) => setIng(e.target.value)}>
+              <option value="">Elige un insumo con stock</option>
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name} · hay {num(o.qty)} {o.unit ?? ''}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={`Cantidad perdida${chosen?.unit ? ` (${chosen.unit})` : ''}`} hint={tooMuch ? 'Es más de lo que hay en stock.' : undefined}>
+          {(id) => <Input id={id} type="number" min={0} step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} />}
+        </Field>
+        <Field label="Motivo">
+          {(id) => (
+            <Select id={id} value={reason} onChange={(e) => setReason(e.target.value)}>
+              <option>Malogrado</option>
+              <option>Vencido</option>
+              <option>Cadena de frío rota</option>
+              <option>Caída o derrame</option>
+              <option>Error de preparación</option>
+              <option>Otro</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Detalle (opcional)" className="sm:col-span-2">
+          {(id) => <Input id={id} value={detail} maxLength={120} placeholder="Ej. lote del lunes con mal olor" onChange={(e) => setDetail(e.target.value)} />}
+        </Field>
+      </div>
+      <p className="mt-4 text-sm text-ink-3">Se descuenta primero del lote más antiguo y queda registrada en el kardex con su costo.</p>
     </Dialog>
   )
 }
