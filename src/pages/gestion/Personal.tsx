@@ -9,6 +9,7 @@ import type { CatalogEntry, Employee, SecurityRole, UserBusiness, UserRole } fro
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
 import { FilterBar, matches, SearchInput } from '../../components/Filters'
 import { employeeName } from '../../components/NewOrder'
+import { localDate } from '../../lib/dates'
 
 const BASE_ROLES: { name: string; perms: string[] }[] = [
   { name: 'Mozo', perms: ['PEDIDOS', 'MESAS'] },
@@ -235,7 +236,7 @@ function EmployeeDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const act = useAction(
     async () => {
       const e = await api.post<Employee>(`/businesses/${b}/employees`, {
-        firstNames: first.trim(), lastNames: last.trim(), documentType: 'DNI', documentNumber: dni, hireDate: new Date().toISOString().slice(0, 10),
+        firstNames: first.trim(), lastNames: last.trim(), documentType: 'DNI', documentNumber: dni, hireDate: localDate(),
         phone: phone.trim() || null, email: null, terminationDate: null, notes: null, active: true,
       })
       await api.post(`/businesses/${b}/branches/${br}/employee-assignments`, { employeeId: e.id, active: true })

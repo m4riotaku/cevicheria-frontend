@@ -1,5 +1,6 @@
 import { api, errorMessage } from './api'
 import type { Account, Branch, Business, Category, Employee, Ingredient, PrepArea, Product, Register, UserBusiness, Warehouse } from './types'
+import { localDate, localDateTime } from './dates'
 
 export type Progress = (step: string, ok: boolean, detail?: string) => void
 
@@ -70,7 +71,7 @@ export async function prepareBranch(b: number, br: number, user: { id: number; u
       lastNames: cap(rest.join(' ') || 'Cevichavo'),
       documentType: 'DNI',
       documentNumber: doc,
-      hireDate: new Date().toISOString().slice(0, 10),
+      hireDate: localDate(),
       phone: null,
       email: user.email,
       terminationDate: null,
@@ -195,15 +196,28 @@ export interface StockLine {
   ingredientId: number
   qty: number
   unitCost: number
+  /** Vencimiento del lote (AAAA-MM-DD); obligatorio para insumos perecibles. */
+  dueOn?: string | null
 }
 
 /**
  * Ingreso de stock. El backend solo crea saldos y lotes al confirmar una compra,
- * así que se registra una compra (borrador → detalles → CONFIRMADA).
+ * así que se registra una compra (borrador → detalles → CONFIRMADA) al proveedor elegido.
+ * Si el insumo es perecible, después se fija el vencimiento del lote creado.
  */
-export async function stockIn(b: number, br: number, warehouseId: number, lines: StockLine[], notes: string) {
-  const suppliers = await api.get<{ id: number; active: boolean }[]>('/suppliers', { businessId: b })
-  let supplierId = suppliers.find((x) => x.active)?.id
+export interface StockInDoc {
+  supplierId?: number | null
+  type?: 'BOLETA' | 'FACTURA' | 'OTRO'
+  series?: string
+  number?: string
+}
+
+export async function stockIn(b: number, br: number, warehouseId: number, lines: StockLine[], notes: string, doc: StockInDoc = {}) {
+  let supplierId = doc.supplierId ?? undefined
+  if (!supplierId) {
+    const suppliers = await api.get<{ id: number; active: boolean }[]>('/suppliers', { businessId: b })
+    supplierId = suppliers.find((x) => x.active)?.id
+  }
   if (!supplierId) {
     const created = await api.post<{ id: number }>('/suppliers', {
       businessId: b, name: 'Proveedor general', documentType: 'RUC', documentNumber: `20${String(Date.now()).slice(-9)}`,
@@ -212,22 +226,30 @@ export async function stockIn(b: number, br: number, warehouseId: number, lines:
     supplierId = created.id
   }
   const total = round(lines.reduce((t, l) => t + l.qty * l.unitCost, 0))
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDate()
   const purchase = await api.post<{ id: number }>('/purchases', {
-    businessId: b, branchId: br, supplierId, purchaseOrderId: null, sourcePurchaseId: null, type: 'BOLETA',
-    series: 'B001', number: String(Date.now()).slice(-8), recordDate: today, expirationDate: null, currencyCode: 'PEN',
-    subtotal: total, tax: 0, total, status: 'BORRADOR', notes,
+    businessId: b, branchId: br, supplierId, purchaseOrderId: null, sourcePurchaseId: null, type: doc.type ?? 'OTRO',
+    series: doc.series?.trim() || 'S/N', number: doc.number?.trim() || String(Date.now()).slice(-8), recordDate: today, expirationDate: null,
+    currencyCode: 'PEN', subtotal: total, tax: 0, total, status: 'BORRADOR', notes,
   })
+  const details: { id: number; line: StockLine }[] = []
   for (const l of lines) {
     const amount = round(l.qty * l.unitCost)
-    await api.post('/purchase-items', {
+    const d = await api.post<{ id: number }>('/purchase-items', {
       businessId: b, branchId: br, purchaseId: purchase.id, ingredientId: l.ingredientId, warehouseId,
-      receivedAt: new Date().toISOString().slice(0, 19), presentationQuantity: l.qty, acceptedBaseQuantity: l.qty,
+      receivedAt: localDateTime(), presentationQuantity: l.qty, acceptedBaseQuantity: l.qty,
       rejectedBaseQuantity: 0, grossWeight: null, tareWeight: null, temperature: null, acceptedTotalCost: amount,
       subtotal: amount, tax: 0, total: amount, rejectionReason: null, evidenceUrl: null,
     })
+    details.push({ id: d.id, line: l })
   }
   await api.put(`/purchases/${purchase.id}`, { status: 'CONFIRMADA' }, { businessId: b })
+  for (const { id, line } of details) {
+    if (!line.dueOn) continue
+    const lots = await api.get<{ id: number; code: string }[]>(`/inventory-batches/ingredient/${line.ingredientId}`, { businessId: b })
+    const lot = lots.find((x) => x.code === `COMPRA-${purchase.id}-${id}`)
+    if (lot) await api.put(`/inventory-batches/${lot.id}`, { dueOn: line.dueOn }, { businessId: b })
+  }
   return purchase
 }
 

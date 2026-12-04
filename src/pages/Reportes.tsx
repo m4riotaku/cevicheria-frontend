@@ -11,6 +11,7 @@ import { channelLabel, dateTime, methodLabel, num, orderStatusLabel, soles } fro
 import { receiptCode } from './Comprobantes'
 import { ColumnChart, type ColumnDatum } from '../components/ColumnChart'
 import { DateFilter, formatDateTime, inRange, parseLocal, rangeBounds, rangeLabel, useDateRange, type DateRange } from '../components/Filters'
+import { localDate } from '../lib/dates'
 
 const SOLD = ['CONFIRMADO', 'PREPARANDO', 'LISTO', 'ENTREGADO', 'CERRADO']
 const ITEM_SAMPLE = 150
@@ -171,7 +172,7 @@ export default function Reportes() {
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `reporte-${business.name.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `reporte-${business.name.replace(/\s+/g, '-').toLowerCase()}-${localDate()}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }

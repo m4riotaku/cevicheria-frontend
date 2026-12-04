@@ -1,4 +1,0 @@
-Coloca aquí los logos oficiales que entregan Yape y Plin:
-- yape.png
-- plin.png
-Si no están, el botón de cobro muestra solo el nombre del método.
