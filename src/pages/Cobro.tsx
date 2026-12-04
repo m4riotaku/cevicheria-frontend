@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { api, ApiError, errorMessage, opKey } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
 import { useAccounts, useEmployees, useOrder, useOrderItems, useRegisters, useSeries, useShifts, useTables } from '../lib/queries'
-import type { Account, Bill, BillItem, Order, OrderItem, Payment, PaymentApplication, PaymentMethod, Receipt, ReceiptItem } from '../lib/types'
+import type { Account, Bill, BillItem, Order, OrderItem, PaymentApplication, PaymentMethod, Receipt, ReceiptItem } from '../lib/types'
 import { Badge, Button, cx, ErrorNote, Field, Input, OrderTag, Panel, Segmented, Select, Spinner } from '../components/ui'
 import { channelLabel, methodLabel, orderStatusLabel, round2, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
@@ -239,20 +239,13 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
     setBusy(true)
     const key = opKey('pago')
     try {
-      const p = await api.post<Payment>('/billing/payments', {
-        businessId: b, branchId: br, operationKey: key, direction: 'INGRESO', concept: 'VENTA', paymentMethod: method,
+      // Un solo paso en el servidor: si algo falla (p. ej. otro cajero cobró la misma cuenta) no queda nada registrado.
+      await api.post('/billing/collections', {
+        businessId: b, branchId: br, orderBillId: bill.id, operationKey: key, paymentMethod: method,
         financialAccountId: account.id, cashShiftId: cash ? openShift?.id : null, customerId: null, amount: amt,
         tip: tip ? Number(tip) : 0, amountReceived: cash ? (received ? rec : amt) : amt, changeAmount: cash ? Math.max(change, 0) : 0,
-        externalReference: reference.trim() || null, supplierId: null,
-      })
-      await api.put(`/billing/payments/${p.id}/verify`, undefined, { businessId: b, branchId: br })
-      await api.post('/billing/movements', {
-        businessId: b, branchId: br, financialAccountId: account.id, cashShiftId: cash ? openShift?.id : null, paymentId: p.id,
-        responsibleEmployeeId: Number(responsible), type: 'INGRESO', amount: round2(amt + (tip ? Number(tip) : 0)),
-        concept: `Venta pedido #${order.number} (${methodLabel[method]})`, operationKey: `${key}-mov`,
-      })
-      await api.post('/billing/payment-applications', {
-        businessId: b, branchId: br, paymentId: p.id, orderBillId: bill.id, purchaseInstallmentId: null, reservationId: null, amount: amt, applicationKey: `${key}-app`,
+        externalReference: reference.trim() || null, responsibleEmployeeId: Number(responsible),
+        concept: `Venta pedido #${order.number} (${methodLabel[method]})`,
       })
       toast.success(`Cobro de ${soles(amt)} registrado`)
       setReference('')
