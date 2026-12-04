@@ -120,7 +120,7 @@ export default function PedidoDetalle() {
                 Cobrar {soles(o.total)}
               </Button>
             )}
-            {editable && s.can('PEDIDOS') && (
+            {((editable && s.can('PEDIDOS')) || (!editable && !['CERRADO', 'ANULADO'].includes(o.status) && s.can('CONFIGURAR'))) && (
               <Button variant="ghost" className="w-full text-chicha-ink" icon={<XCircle className="size-4" />} onClick={() => setCancelOpen(true)}>
                 Anular pedido
               </Button>
@@ -139,7 +139,7 @@ export default function PedidoDetalle() {
         <Button onClick={() => document.getElementById('comanda')?.scrollIntoView({ behavior: 'smooth' })}>Ver comanda</Button>
       </div>
 
-      <CancelDialog open={cancelOpen} onClose={() => setCancelOpen(false)} onConfirm={(r) => cancel.mutate(r)} loading={cancel.isPending} />
+      <CancelDialog open={cancelOpen} sent={!editable} onClose={() => setCancelOpen(false)} onConfirm={(r) => cancel.mutate(r)} loading={cancel.isPending} />
     </div>
   )
 }
@@ -420,7 +420,7 @@ function DeliveryBox({ orderId, status }: { orderId: number; status: string }) {
   )
 }
 
-function CancelDialog({ open, onClose, onConfirm, loading }: { open: boolean; onClose: () => void; onConfirm: (r: string) => void; loading: boolean }) {
+function CancelDialog({ open, sent, onClose, onConfirm, loading }: { open: boolean; sent: boolean; onClose: () => void; onConfirm: (r: string) => void; loading: boolean }) {
   const [reason, setReason] = useState('')
   return (
     <Dialog
@@ -438,6 +438,11 @@ function CancelDialog({ open, onClose, onConfirm, loading }: { open: boolean; on
         </>
       }
     >
+      {sent && (
+        <p className="mb-4 rounded-md bg-chicha-bg px-3 py-2 text-sm text-chicha-ink">
+          El pedido ya se envió a cocina. Los insumos de los platos que aún no se empezaron vuelven al inventario; lo ya preparado queda registrado como merma.
+        </p>
+      )}
       <Field label="Motivo" hint="Queda registrado en el pedido.">
         {(id) => <Textarea id={id} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />}
       </Field>
