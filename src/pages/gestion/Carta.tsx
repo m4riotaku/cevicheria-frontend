@@ -206,7 +206,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
       const code = `P${Date.now().toString(36).toUpperCase()}`
       const product = await api.post<Product>('/products', { businessId: b, name: name.trim(), code, type: 'PREPARADO', categoryId, directIngredientId: null, saleUnit: 'UND', imageUrl: img.trim() || null, taxCode: '10', description: desc.trim() || null })
       const insumoCat = (cats.data ?? []).find((c) => c.type === 'INSUMO') ?? (await api.post<Category>('/categories', { business: { id: b }, name: 'Preparaciones', type: 'INSUMO', active: true }))
-      const ing = await api.post<Ingredient>('/ingredients', { business: { id: b }, name: `Porción ${name.trim()}`, code: `I${code.slice(1)}`, baseUnit: 'UNIT', active: true, perishable: true, category: { id: insumoCat.id } })
+      const ing = await api.post<Ingredient>('/ingredients', { business: { id: b }, name: `Porción ${name.trim()}`, code: `I${code.slice(1)}`, baseUnit: 'UND', active: true, perishable: true, category: { id: insumoCat.id } })
       const recipe = await api.post<{ id: number }>('/recipes', { business: { id: b }, product: { id: product.id }, version: 1, servings: 1, yieldRatio: 1, active: true, instructions: 'Receta base: 1 porción.' })
       await api.post('/recipe-ingredients', { business: { id: b }, recipe: { id: recipe.id }, ingredient: { id: ing.id }, baseQuantity: 1 })
       for (const c of CHANNELS) {

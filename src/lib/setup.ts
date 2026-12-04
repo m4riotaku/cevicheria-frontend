@@ -170,7 +170,7 @@ export async function loadSampleMenu(b: number, br: number, report: Progress, st
       })
       const ingredient = await api.post<Ingredient>('/ingredients', {
         business: { id: b }, name: `Porción ${item.name}`, code: `I${stamp}${String(i + 1).padStart(2, '0')}`,
-        baseUnit: 'UNIT', active: true, perishable: true, category: { id: insumos.id },
+        baseUnit: 'UND', active: true, perishable: true, category: { id: insumos.id },
       })
       const recipe = await api.post<{ id: number }>('/recipes', {
         business: { id: b }, product: { id: product.id }, version: 1, servings: 1, yieldRatio: 1, active: true,
