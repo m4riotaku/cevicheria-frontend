@@ -220,7 +220,7 @@ export async function stockIn(b: number, br: number, warehouseId: number, lines:
   }
   if (!supplierId) {
     const created = await api.post<{ id: number }>('/suppliers', {
-      businessId: b, name: 'Proveedor general', documentType: 'RUC', documentNumber: `20${String(Date.now()).slice(-9)}`,
+      businessId: b, name: 'Proveedor general (mercado)', documentType: 'OTRO', documentNumber: `SN-${String(Date.now()).slice(-9)}`,
       contactName: null, phone: null, email: null, address: null, creditDays: 0, active: true,
     })
     supplierId = created.id
