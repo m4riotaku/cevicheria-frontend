@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChefHat, Flame, Check, Maximize2, Fish } from 'lucide-react'
@@ -26,16 +26,14 @@ export default function Cocina() {
     })),
   })
 
-  // Momento en que cada ítem apareció en esta pantalla (el backend no expone la hora de envío).
-  const seen = useRef(new Map<number, number>())
-  const [, tick] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
   }, [])
 
   const items = queues.flatMap((q, i) => (q.data ?? []).map((it) => ({ ...it, areaName: active[i]?.name ?? '' })))
-  for (const it of items) if (!seen.current.has(it.id)) seen.current.set(it.id, Date.now())
+
 
   const tickets = useMemo(() => {
     const filtered = items.filter((it) => area === 'all' || String(it.preparationAreaId) === area)
@@ -96,7 +94,7 @@ export default function Cocina() {
             {tickets.map(([orderId, list]) => {
               const o = orders.data?.find((x) => x.id === orderId)
               const preparing = list.some((i) => i.status === 'PREPARANDO')
-              const minutes = Math.floor((Date.now() - Math.min(...list.map((i) => seen.current.get(i.id) ?? Date.now()))) / 60_000)
+              const minutes = Math.floor((now - Math.min(...list.map(i => i.confirmedAt ? Date.parse(i.confirmedAt) || now : now))) / 60_000)
               const late = minutes >= 15
               const tone = late ? 'chicha' : preparing ? 'aji' : 'cian'
               const where = o ? (o.salesChannel === 'MESA' ? `Mesa ${tables.data?.find((t) => t.id === o.tableId)?.number ?? ''}` : channelLabel[o.salesChannel]) : ''
@@ -132,6 +130,7 @@ export default function Cocina() {
                           <span className="block text-[17px] leading-snug font-bold">{it.description}</span>
                           <span className="text-xs text-ink-3">{it.areaName}</span>
                         </span>
+                        {canMove && list.length > 1 && it.status === 'PREPARANDO' && <Button variant="secondary" size="sm" loading={move.isPending} onClick={() => move.mutate({list:[it],status:'LISTO'})}>Listo</Button>}
                         {it.status === 'PREPARANDO' ? <Flame className="size-5 text-aji" aria-label="Preparando" /> : null}
                       </li>
                     ))}
@@ -157,7 +156,7 @@ export default function Cocina() {
         </div>
       )}
       <p className="mt-6 text-xs text-ink-3">
-        El tiempo se cuenta desde que la comanda aparece en esta pantalla. Las comandas listas pasan al mozo para entregarlas.
+        Listos para entregar: {(orders.data ?? []).filter(o => o.status === 'LISTO').map(o => '#' + o.number).join(', ') || 'Ninguno'}
       </p>
     </>
   )

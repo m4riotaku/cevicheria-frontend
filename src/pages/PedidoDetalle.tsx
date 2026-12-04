@@ -110,7 +110,7 @@ export default function PedidoDetalle() {
                 Enviar a cocina
               </Button>
             )}
-            {ready.length > 0 && s.can('PEDIDOS') && (
+            {o.salesChannel !== 'DELIVERY' && ready.length > 0 && s.can('PEDIDOS') && (
               <Button size="lg" variant="signal" className="w-full" icon={<Check className="size-4.5" />} loading={deliverAll.isPending} onClick={() => deliverAll.mutate(ready)}>
                 Entregar {ready.length} {ready.length === 1 ? 'plato listo' : 'platos listos'}
               </Button>
@@ -127,7 +127,7 @@ export default function PedidoDetalle() {
             )}
           </div>
         </div>
-        {o.salesChannel === 'DELIVERY' && !['ANULADO', 'CERRADO'].includes(o.status) && <DeliveryBox orderId={o.id} status={o.status} />}
+        {o.salesChannel === 'DELIVERY' && !['ANULADO', 'CERRADO'].includes(o.status) && <DeliveryBox key={o.id} initialAddress={o.deliveryAddress ?? ''} orderId={o.id} status={o.status} />}
       </aside>
 
       {/* Barra inferior en móvil: el total y la comanda siempre a mano */}
@@ -354,7 +354,7 @@ function ReceiptLink({ orderId }: { orderId: number }) {
   )
 }
 
-function DeliveryBox({ orderId, status }: { orderId: number; status: string }) {
+function DeliveryBox({ orderId, status, initialAddress }: { orderId: number; status: string; initialAddress: string }) {
   const { b, br } = useScope()
   const deliveries = useDeliveries()
   const zones = useZones()
@@ -362,8 +362,11 @@ function DeliveryBox({ orderId, status }: { orderId: number; status: string }) {
   const [zone, setZone] = useState('')
   const [driver, setDriver] = useState('')
   const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
+  const [address, setAddress] = useState(initialAddress)
   const [ref, setRef] = useState('')
+  const [payNow, setPayNow] = useState(false)
+  const canCharge = useSession().can('COBRAR')
+  const navigate = useNavigate()
   const create = useAction(
     () =>
       api.post('/deliveries', {
@@ -371,7 +374,7 @@ function DeliveryBox({ orderId, status }: { orderId: number; status: string }) {
         driverPhone: phone.trim() || null, address: address.trim(), deliveryFeeSnapshot: null, estimatedMinutes: zones.data?.find((z) => z.id === Number(zone))?.estimatedMinutes ?? 30,
         cashOnDeliveryAmount: null, dispatchedAt: null, deliveredAt: null, status: driver.trim() ? 'ASIGNADO' : 'PENDIENTE', addressReference: ref.trim() || null,
       }),
-    { invalidate: [['deliveries'], ['order'], ['orders']], success: 'Envío programado' },
+    { invalidate: [['deliveries'], ['order'], ['orders']], success: 'Envío programado', onSuccess: () => { if (payNow && canCharge) navigate('/caja/cobrar/' + orderId) } },
   )
   if (status === 'ABIERTO') return null
   return (
@@ -409,8 +412,11 @@ function DeliveryBox({ orderId, status }: { orderId: number; status: string }) {
           <Field label="Referencia">{(id) => <Input id={id} value={ref} onChange={(e) => setRef(e.target.value)} />}</Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Repartidor">{(id) => <Input id={id} value={driver} onChange={(e) => setDriver(e.target.value)} />}</Field>
-            <Field label="Teléfono">{(id) => <Input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+            <Field label="Teléfono del repartidor (opcional)">{(id) => <Input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
           </div>
+          {canCharge && <Field label="Cobro">{id => <Select id={id} value={payNow ? 'ahora' : 'entrega'} onChange={e => setPayNow(e.target.value === 'ahora')}>
+            <option value="entrega">Cobrar al entregar</option><option value="ahora">Cobrar ahora en caja</option>
+          </Select>}</Field>}
           <Button className="w-full" disabled={!zone || !address.trim()} loading={create.isPending} onClick={() => create.mutate(undefined)}>
             Programar envío
           </Button>

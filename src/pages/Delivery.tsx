@@ -116,6 +116,8 @@ export default function DeliveryPage() {
 function DeliveryCard({ d, o }: { d: Delivery; o?: Order }) {
   const { b } = useScope()
   const nav = useNavigate()
+  const canCharge = useSession().can('COBRAR')
+  const paid = d.outstandingAmount != null && Number(d.outstandingAmount) === 0
   const [driver, setDriver] = useState(d.driverName ?? '')
   const move = useAction(
     (status: DeliveryStatus) => api.put(`/deliveries/${d.id}`, { status, driverName: driver.trim() || null }, { businessId: b }),
@@ -141,13 +143,15 @@ function DeliveryCard({ d, o }: { d: Delivery; o?: Order }) {
       <p className="mt-1 text-xs text-ink-2">
         Envío {soles(d.deliveryFeeSnapshot)} · {o ? orderStatusLabel[o.status] : ''} {d.dispatchedAt ? `· salió ${shortTime(d.dispatchedAt)}` : ''}
       </p>
+      <p className="mt-2 text-sm font-semibold">{paid ? 'Pagado · no cobrar al entregar' : d.outstandingAmount == null ? 'Verificar saldo en caja' : 'Por cobrar: ' + soles(d.outstandingAmount)}</p>
+      {canCharge && !paid && <Button size="sm" variant="secondary" onClick={() => nav(`/caja/cobrar/${d.orderId}`)}>Consultar saldo y cobrar</Button>}
       {next && (
         <div className="mt-3 space-y-2">
           {next.status !== 'ENTREGADO' && (
             <Input value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="Repartidor" className="h-9 text-sm" aria-label="Repartidor" />
           )}
           <div className="flex gap-2">
-            <Button size="sm" className="flex-1" variant={next.status === 'ENTREGADO' ? 'signal' : 'primary'} icon={<Bike className="size-4" />} disabled={notReady} loading={move.isPending} onClick={() => move.mutate(next.status)}>
+            <Button size="sm" className="flex-1" variant={next.status === 'ENTREGADO' ? 'signal' : 'primary'} icon={<Bike className="size-4" />} disabled={notReady || (next.status === 'EN_RUTA' && !driver.trim())} loading={move.isPending} onClick={() => move.mutate(next.status)}>
               {next.label}
             </Button>
             {d.status === 'EN_RUTA' && (

@@ -1,4 +1,6 @@
-import { lazy, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api } from './lib/api'
+import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession, type Permission } from './lib/session'
 import { Spinner } from './components/ui'
@@ -7,7 +9,7 @@ import { homeFor } from './layout/nav'
 import Login from './pages/Login'
 import SelectScope from './pages/SelectScope'
 import { Privacidad, Terminos } from './pages/Legal'
-import ConsentGate, { hasConsent } from './components/Consent'
+import ConsentGate from './components/Consent'
 import Plataforma from './pages/Plataforma'
 
 const Resumen = lazy(() => import('./pages/Resumen'))
@@ -44,7 +46,7 @@ function Home() {
 
 export default function App() {
   const s = useSession()
-  const [, setAccepted] = useState(0)
+  const consent = useQuery({ queryKey: ['consent', s.user?.id], queryFn: () => api.get<boolean>('/auth/consent'), enabled: !!s.user })
   const loc = useLocation()
   if (loc.pathname === '/terminos' || loc.pathname === '/privacidad') {
     return (
@@ -62,7 +64,8 @@ export default function App() {
     )
   }
   if (s.userLoading) return <Spinner label="Cargando tu cuenta" />
-  if (s.user && !hasConsent(s.user.id)) return <ConsentGate onAccept={() => setAccepted((n) => n + 1)} />
+  if (s.user && consent.isLoading) return <Spinner label="Consultando aceptación" />
+  if (s.user && !consent.data) return <ConsentGate onAccept={() => void consent.refetch()} />
   if (s.isSuperAdmin) {
     return (
       <Routes>

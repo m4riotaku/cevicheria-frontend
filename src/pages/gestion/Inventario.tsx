@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PackagePlus, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
-import { useAction } from '../../lib/queries'
+import { useAction, useCategories } from '../../lib/queries'
 import { stockIn } from '../../lib/setup'
 import type { Ingredient, InventoryBalance, Supplier, Warehouse } from '../../lib/types'
 import { Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
@@ -14,6 +14,16 @@ import { FilterBar, FilterSelect, matches, ResultCount, SearchInput } from '../.
 export default function Inventario() {
   const { b, br } = useScope()
   const [open, setOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [unit, setUnit] = useState('KG')
+  const [perishable, setPerishable] = useState(true)
+  const [category, setCategory] = useState('')
+  const cats = useCategories()
+  const create = useAction(async () => {
+    const id = category || (cats.data ?? []).find(c => c.type === 'INSUMO' && c.active)?.id || (await api.post<{id:number}>('/categories',{business:{id:b},name:'Insumos',type:'INSUMO',active:true})).id
+    return api.post('/ingredients',{business:{id:b},category:{id},name:name.trim(),code:'I'+crypto.randomUUID().slice(0,8),baseUnit:unit,active:true,perishable})
+  }, {invalidate:[['ingredients']],success:'Insumo creado',onSuccess:() => {setAdding(false);setName('')}})
   const [waste, setWaste] = useState(false)
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
   const list = [...(balances.data ?? [])].sort((x, y) => Number(x.quantity) - Number(y.quantity))
@@ -33,6 +43,7 @@ export default function Inventario() {
         description={`Existencias por almacén valorizadas a costo promedio: ${soles(value)}. Las ventas descuentan stock al enviar la comanda.`}
         actions={
           <>
+            <Button variant="secondary" onClick={() => setAdding(true)}>Nuevo insumo</Button>
             <Button variant="secondary" icon={<Trash2 className="size-4" />} onClick={() => setWaste(true)}>Registrar merma</Button>
             <Button icon={<PackagePlus className="size-4" />} onClick={() => setOpen(true)}>Registrar ingreso</Button>
           </>
@@ -89,6 +100,13 @@ export default function Inventario() {
           </Table>
         )}
       </Panel>
+      <Dialog open={adding} title="Nuevo insumo" onClose={() => setAdding(false)}><div className="space-y-4">
+        <Field label="Nombre">{id => <Input id={id} value={name} onChange={e => setName(e.target.value)}/>}</Field>
+        <Field label="Unidad base">{id => <Select id={id} value={unit} onChange={e => setUnit(e.target.value)}>{['KG','L','UND'].map(u => <option key={u}>{u}</option>)}</Select>}</Field>
+        <Field label="Categoría">{id => <Select id={id} value={category} onChange={e => setCategory(e.target.value)}><option value="">Predeterminada</option>{cats.data?.filter(c => c.type === 'INSUMO' && c.active).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
+        <label className="flex gap-2"><input type="checkbox" checked={perishable} onChange={e => setPerishable(e.target.checked)}/>Perecible</label>
+        <Button disabled={!name.trim() || cats.isLoading} loading={create.isPending} onClick={() => create.mutate(undefined)}>Crear insumo</Button>
+      </div></Dialog>
       <StockDialog open={open} onClose={() => setOpen(false)} />
       <WasteDialog open={waste} onClose={() => setWaste(false)} balances={list} />
     </>
