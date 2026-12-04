@@ -60,7 +60,7 @@ export default function PedidoDetalle() {
           <div>
             <p className="text-lg font-bold">
               {o.salesChannel === 'MESA' ? `Mesa ${table?.number ?? ''}` : channelLabel[o.salesChannel]}
-              {o.guestCount ? <span className="font-normal text-ink-3"> · {o.guestCount} comensales</span> : null}
+              {o.salesChannel === 'MESA' && o.guestCount ? <span className="font-normal text-ink-3"> · {o.guestCount} {o.guestCount === 1 ? 'comensal' : 'comensales'}</span> : null}
             </p>
             <Badge tone={orderTone[o.status]} dot>
               {orderStatusLabel[o.status]}
