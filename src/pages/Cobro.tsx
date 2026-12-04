@@ -275,7 +275,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
   return (
     <Panel title="Registrar pago">
       <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
           {METHODS.map(({ m, icon, logo }) => (
             <button
               key={m}
@@ -293,7 +293,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
             </button>
           ))}
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
           <Field label="Importe a cobrar (S/)" hint={remaining > 0 ? `Saldo: ${soles(remaining)}. Puedes dividir el pago.` : undefined}>
             {(id) => <Input id={id} type="number" step="0.10" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} className="num text-lg font-bold" />}
           </Field>
