@@ -73,7 +73,9 @@ export default function Caja() {
             <Spinner />
           ) : open.length ? (
             open.map((sh) => {
-              const cash = (movements.data ?? []).filter((m) => m.cashShiftId === sh.id)
+              // Solo el efectivo de la gaveta: movimientos del turno en la cuenta de efectivo de esa caja.
+              const cashAccount = registers.data?.find((r) => r.id === sh.cashRegisterId)?.cashAccountId
+              const cash = (movements.data ?? []).filter((m) => m.cashShiftId === sh.id && m.financialAccountId === cashAccount)
               const inflow = cash.filter((m) => m.type.toUpperCase().startsWith('IN')).reduce((t, m) => t + Number(m.amount), 0)
               const out = cash.filter((m) => m.type.toUpperCase() === 'EGRESO').reduce((t, m) => t + Number(m.amount), 0)
               return (
@@ -87,7 +89,7 @@ export default function Caja() {
                   <div className="mt-5 grid grid-cols-3 gap-4">
                     <Metric label="Fondo inicial" value={soles(sh.openingFund)} />
                     <Metric label="Ingresos en efectivo" value={soles(inflow)} />
-                    <Metric label="Efectivo esperado" value={soles(Number(sh.openingFund) + inflow - out)} accent />
+                    <Metric label="Efectivo esperado" value={soles(sh.expectedCash != null ? Number(sh.expectedCash) : Number(sh.openingFund) + inflow - out)} accent />
                   </div>
                 </div>
               )
