@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PackagePlus, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
@@ -149,15 +149,18 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   const needsDue = !!ingredient?.perishable
   const today = localDate()
   const badDue = due !== '' && due < today
+  // Número estable por intento: si se corta la red y se reintenta, el servidor reconoce el mismo ingreso.
+  const attempt = useRef<string>(String(Date.now()).slice(-8))
   const act = useAction(
     () =>
       stockIn(b, br, Number(whId), [{ ingredientId: Number(ing), qty: Number(qty), unitCost: Number(cost), dueOn: due || null }], 'Ingreso registrado desde Inventario', {
-        supplierId: supId ? Number(supId) : null, type: docType, series, number,
+        supplierId: supId ? Number(supId) : null, type: docType, series, number: number || attempt.current,
       }),
     {
       invalidate: [['balances']],
       success: 'Ingreso registrado: subió el stock y se creó el lote',
       onSuccess: () => {
+        attempt.current = String(Date.now()).slice(-8)
         setQty('')
         setCost('')
         setDue('')

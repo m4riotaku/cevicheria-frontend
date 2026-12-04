@@ -1,6 +1,6 @@
 import { api, errorMessage } from './api'
 import type { Account, Branch, Business, Category, Employee, Ingredient, PrepArea, Product, Register, UserBusiness, Warehouse } from './types'
-import { localDate, localDateTime } from './dates'
+import { localDate } from './dates'
 
 export type Progress = (step: string, ok: boolean, detail?: string) => void
 
@@ -225,32 +225,12 @@ export async function stockIn(b: number, br: number, warehouseId: number, lines:
     })
     supplierId = created.id
   }
-  const total = round(lines.reduce((t, l) => t + l.qty * l.unitCost, 0))
-  const today = localDate()
-  const purchase = await api.post<{ id: number }>('/purchases', {
-    businessId: b, branchId: br, supplierId, purchaseOrderId: null, sourcePurchaseId: null, type: doc.type ?? 'OTRO',
-    series: doc.series?.trim() || 'S/N', number: doc.number?.trim() || String(Date.now()).slice(-8), recordDate: today, expirationDate: null,
-    currencyCode: 'PEN', subtotal: total, tax: 0, total, status: 'BORRADOR', notes,
+  // Un solo paso en el servidor: compra confirmada, stock, lotes y vencimientos, o nada.
+  return api.post<{ id: number }>('/inventory-receipts', {
+    businessId: b, branchId: br, warehouseId, supplierId, type: doc.type ?? 'OTRO',
+    series: doc.series?.trim() || 'S/N', number: doc.number?.trim() || String(Date.now()).slice(-8), notes,
+    lines: lines.map((l) => ({ ingredientId: l.ingredientId, quantity: l.qty, unitCost: l.unitCost, dueOn: l.dueOn ?? null })),
   })
-  const details: { id: number; line: StockLine }[] = []
-  for (const l of lines) {
-    const amount = round(l.qty * l.unitCost)
-    const d = await api.post<{ id: number }>('/purchase-items', {
-      businessId: b, branchId: br, purchaseId: purchase.id, ingredientId: l.ingredientId, warehouseId,
-      receivedAt: localDateTime(), presentationQuantity: l.qty, acceptedBaseQuantity: l.qty,
-      rejectedBaseQuantity: 0, grossWeight: null, tareWeight: null, temperature: null, acceptedTotalCost: amount,
-      subtotal: amount, tax: 0, total: amount, rejectionReason: null, evidenceUrl: null,
-    })
-    details.push({ id: d.id, line: l })
-  }
-  await api.put(`/purchases/${purchase.id}`, { status: 'CONFIRMADA' }, { businessId: b })
-  for (const { id, line } of details) {
-    if (!line.dueOn) continue
-    const lots = await api.get<{ id: number; code: string }[]>(`/inventory-batches/ingredient/${line.ingredientId}`, { businessId: b })
-    const lot = lots.find((x) => x.code === `COMPRA-${purchase.id}-${id}`)
-    if (lot) await api.put(`/inventory-batches/${lot.id}`, { dueOn: line.dueOn }, { businessId: b })
-  }
-  return purchase
 }
 
 function round(v: number) {

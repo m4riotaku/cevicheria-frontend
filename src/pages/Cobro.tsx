@@ -216,8 +216,13 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
   const emps = (employees.data ?? []).filter((e) => e.active !== false)
   const responsible = emp || String(openShift?.responsibleEmployeeId ?? branch.responsibleEmployeeId ?? emps[0]?.id ?? '')
   const amt = Number(amount)
+  const tipN = tip ? Math.max(Number(tip), 0) : 0
+  // Lo que el cliente entrega cubre el importe más la propina; el vuelto sale de ese total.
+  const due = round2(amt + tipN)
   const rec = Number(received)
-  const change = method === 'EFECTIVO' && received ? round2(rec - amt) : 0
+  const change = method === 'EFECTIVO' && received ? round2(rec - due) : 0
+  // Clave del intento de cobro: se conserva si falla la red, así el reintento no cobra dos veces.
+  const attempt = useRef<string | null>(null)
   const cash = method === 'EFECTIVO'
 
   const problem = !account
@@ -228,8 +233,8 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
         ? 'Elige al responsable del cobro.'
         : amt <= 0 || amt > remaining + 0.001
           ? `El importe debe estar entre S/ 0.01 y ${soles(remaining)}.`
-          : cash && received && rec < amt
-            ? 'El efectivo recibido no cubre el importe.'
+          : cash && received && rec < due
+            ? 'El efectivo recibido no cubre el importe más la propina.'
             : !cash && !checked
               ? 'Confirma que verificaste el abono.'
               : null
@@ -237,16 +242,18 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
   async function pay() {
     if (!account) return
     setBusy(true)
-    const key = opKey('pago')
+    if (!attempt.current) attempt.current = opKey('pago')
+    const key = attempt.current
     try {
       // Un solo paso en el servidor: si algo falla (p. ej. otro cajero cobró la misma cuenta) no queda nada registrado.
       await api.post('/billing/collections', {
         businessId: b, branchId: br, orderBillId: bill.id, operationKey: key, paymentMethod: method,
         financialAccountId: account.id, cashShiftId: cash ? openShift?.id : null, customerId: null, amount: amt,
-        tip: tip ? Number(tip) : 0, amountReceived: cash ? (received ? rec : amt) : amt, changeAmount: cash ? Math.max(change, 0) : 0,
+        tip: tipN, amountReceived: cash && received ? rec : due, changeAmount: cash && received ? Math.max(change, 0) : 0,
         externalReference: reference.trim() || null, responsibleEmployeeId: Number(responsible),
         concept: `Venta pedido #${order.number} (${methodLabel[method]})`,
       })
+      attempt.current = null
       toast.success(`Cobro de ${soles(amt)} registrado`)
       setReference('')
       setReceived('')
@@ -311,7 +318,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
           <label className="flex items-start gap-3 rounded-md border border-line p-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-cobalt)]" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
             <span>
-              Verifiqué el abono de <b>{soles(amt || 0)}</b> en {methodLabel[method]} ({account?.name ?? 'sin cuenta'}). Una captura sola no confirma el pago.
+              Verifiqué el abono de <b>{soles(due || 0)}</b> en {methodLabel[method]} ({account?.name ?? 'sin cuenta'}). Una captura sola no confirma el pago.
             </span>
           </label>
         )}
