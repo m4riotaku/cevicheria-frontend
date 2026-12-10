@@ -116,6 +116,7 @@ export default function Boleta() {
           <Line label="Op. gravada / subtotal" value={soles(r.subtotal)} />
           {Number(r.discount) > 0 && <Line label="Descuentos" value={`− ${soles(r.discount)}`} />}
           <Line label="IGV" value={soles(r.tax)} />
+          {Number(r.deliveryFee) > 0 && <Line label="Envío" value={soles(r.deliveryFee)} />}
           <div className="flex items-baseline justify-between pt-2">
             <dt className="font-extrabold uppercase">Importe total</dt>
             <dd className="num font-display text-4xl font-black">{soles(r.total)}</dd>
