@@ -360,13 +360,14 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   const [doc, setDoc] = useState('')
   const [looking, setLooking] = useState(false)
   const lookupKey = useRef('')
+  const lookedUp = useRef(false)
   useEffect(() => { lookupKey.current = [b, br, docType, doc].join('/') }, [b, br, docType, doc])
   async function lookup() {
     const key = lookupKey.current
     setLooking(true)
     try {
       const buyer = await api.get<{name: string; address: string}>('/billing/document-lookup', { businessId: b, branchId: br, type: docType, number: doc })
-      if (lookupKey.current === key) { setName(buyer.name); setAddress(buyer.address) }
+      if (lookupKey.current === key) { setName(buyer.name); setAddress(buyer.address); lookedUp.current = true }
     } catch { toast.error('Consulta no disponible. Puedes ingresar los datos manualmente.') }
     finally { setLooking(false) }
   }
@@ -374,14 +375,26 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
 
-  function changeKind(next: 'BOLETA' | 'FACTURA') {
-    if (next === kind) return
+  function clearBuyer() {
     lookupKey.current = ''
-    setKind(next)
-    setDocType(next === 'FACTURA' ? 'RUC' : 'DNI')
+    lookedUp.current = false
     setDoc('')
     setName('')
     setAddress('')
+  }
+
+  function changeKind(next: 'BOLETA' | 'FACTURA') {
+    if (next === kind) return
+    clearBuyer()
+    setKind(next)
+    setDocType(next === 'FACTURA' ? 'RUC' : 'DNI')
+  }
+
+  function changeDoc(value: string) {
+    const next = value.trim()
+    if (next === doc) return
+    if (lookedUp.current) clearBuyer()
+    setDoc(next)
   }
 
   const list = (series.data ?? []).filter((x) => x.active && x.type?.toUpperCase() === kind)
@@ -547,17 +560,17 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
             <div className="grid grid-cols-[110px_1fr] gap-2">
               <Field label="Documento">
                 {(id) => (
-                  <Select id={id} value={docType} onChange={(e) => { lookupKey.current = ''; setDocType(e.target.value); setDoc(''); setName(''); setAddress('') }}>
+                  <Select id={id} value={docType} onChange={(e) => { clearBuyer(); setDocType(e.target.value) }}>
                     <option>DNI</option>
                     <option>CE</option>
                     <option>Pasaporte</option>
                   </Select>
                 )}
               </Field>
-              <Field label={needsId ? 'Número (obligatorio)' : 'Número (opcional)'} hint={needsId ? `Boleta mayor a S/ ${BOLETA_ID_THRESHOLD}` : undefined}>{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" />}</Field>
+              <Field label={needsId ? 'Número (obligatorio)' : 'Número (opcional)'} hint={needsId ? `Boleta mayor a S/ ${BOLETA_ID_THRESHOLD}` : undefined}>{(id) => <Input id={id} value={doc} onChange={(e) => changeDoc(e.target.value)} inputMode="numeric" />}</Field>
             </div>
           ) : (
-            <Field label="RUC">{(id) => <Input id={id} value={doc} onChange={(e) => setDoc(e.target.value.trim())} inputMode="numeric" maxLength={11} />}</Field>
+            <Field label="RUC">{(id) => <Input id={id} value={doc} onChange={(e) => changeDoc(e.target.value)} inputMode="numeric" maxLength={11} />}</Field>
           )}
            {['DNI', 'RUC'].includes(docType) && <Button variant="secondary" loading={looking} disabled={looking || !(docType === 'RUC' ? isValidRuc(doc) : isValidDni(doc))} onClick={lookup}>Consultar {docType}</Button>}
           <Field label={kind === 'FACTURA' ? 'Razón social' : 'Nombre del cliente'} hint={kind === 'BOLETA' ? (needsId ? 'Obligatorio en boletas mayores a S/ 700' : 'Vacío = CLIENTE VARIOS') : undefined}>
