@@ -374,6 +374,16 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
 
+  function changeKind(next: 'BOLETA' | 'FACTURA') {
+    if (next === kind) return
+    lookupKey.current = ''
+    setKind(next)
+    setDocType(next === 'FACTURA' ? 'RUC' : 'DNI')
+    setDoc('')
+    setName('')
+    setAddress('')
+  }
+
   const list = (series.data ?? []).filter((x) => x.active && x.type?.toUpperCase() === kind)
   const sid = seriesId && list.some((x) => String(x.id) === seriesId) ? seriesId : list[0] ? String(list[0].id) : ''
 
@@ -518,7 +528,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
             Hay un intento anterior sin terminar: se completará la {kind.toLowerCase()} {draftSeries.series}-{String(draft!.number).padStart(8, '0')} con los datos que corrijas abajo.
           </p>
         ) : (
-          <Segmented value={kind} onChange={(k) => { setKind(k); setDocType(k === 'FACTURA' ? 'RUC' : 'DNI') }} options={[{ value: 'BOLETA', label: 'Boleta' }, { value: 'FACTURA', label: 'Factura' }]} />
+          <Segmented value={kind} onChange={changeKind} options={[{ value: 'BOLETA', label: 'Boleta' }, { value: 'FACTURA', label: 'Factura' }]} />
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Serie">
@@ -537,7 +547,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
             <div className="grid grid-cols-[110px_1fr] gap-2">
               <Field label="Documento">
                 {(id) => (
-                  <Select id={id} value={docType} onChange={(e) => setDocType(e.target.value)}>
+                  <Select id={id} value={docType} onChange={(e) => { lookupKey.current = ''; setDocType(e.target.value); setDoc(''); setName(''); setAddress('') }}>
                     <option>DNI</option>
                     <option>CE</option>
                     <option>Pasaporte</option>
