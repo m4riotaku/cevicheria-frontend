@@ -269,7 +269,7 @@ export function Dialog({ open, onClose, title, children, footer, width = 'max-w-
           <motion.div
             role="dialog"
             aria-modal="true"
-            className={cx('relative w-full rounded-lg bg-surface shadow-pop', width)}
+            className={cx('relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-lg bg-surface shadow-pop', width)}
             initial={{ opacity: 0, scale: 0.96, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98 }}
@@ -281,7 +281,7 @@ export function Dialog({ open, onClose, title, children, footer, width = 'max-w-
                 <X className="size-5" />
               </IconButton>
             </header>
-            <div className="px-5 py-4">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
             {footer && <footer className="flex justify-end gap-2 border-t border-line-2 px-5 py-4">{footer}</footer>}
           </motion.div>
         </div>

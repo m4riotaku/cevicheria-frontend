@@ -31,7 +31,7 @@ export default function Carta() {
       r.byChannel[bp.salesChannel] = bp
       m.set(bp.product.id, r)
     }
-    return [...m.values()].sort((a, b) => (a.product.category?.name ?? '').localeCompare(b.product.category?.name ?? '') || a.product.name.localeCompare(b.product.name))
+    return [...m.values()].sort((a, b) => (a.product.category?.name ?? '').localeCompare(b.product.category?.name ?? '', 'es') || a.product.name.localeCompare(b.product.name, 'es'))
   }, [menu.data])
   const catNames = useMemo(() => [...new Set(rows.map((r) => r.product.category?.name ?? 'Sin categoría'))], [rows])
   const shown = useMemo(

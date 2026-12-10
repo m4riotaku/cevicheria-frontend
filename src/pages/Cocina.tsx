@@ -112,11 +112,11 @@ export default function Cocina() {
                 >
                   {/* Firma chicha: banda fluorescente con el número gigante */}
                   <header className={cx('flex items-end justify-between gap-3 px-4 pt-3 pb-2.5', { cian: 'bg-cian', aji: 'bg-aji', chicha: 'bg-chicha text-white' }[tone])}>
-                    <span className="chicha-band num text-6xl text-current">
+                    <span className={cx('chicha-band num min-w-0 truncate text-current', String(o?.number ?? orderId).length > 5 ? 'text-4xl' : 'text-6xl')}>
                       <span className="opacity-50">#</span>
                       {o?.number ?? orderId}
                     </span>
-                    <span className="pb-1 text-right text-sm leading-tight font-bold">
+                    <span className="shrink-0 pb-1 text-right text-sm leading-tight font-bold">
                       {where}
                       <span className="block font-semibold opacity-75">{late ? `${minutes} min · demorado` : preparing ? 'Preparando' : 'Nuevo'}</span>
                     </span>
@@ -128,6 +128,7 @@ export default function Cocina() {
                         <span className="num w-9 shrink-0 text-center font-display text-3xl leading-none font-black text-cobalt">{Number(it.quantity)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[17px] leading-snug font-bold">{it.description}</span>
+                          {it.preparationNote && <span className="block text-[15px] font-bold break-words text-chicha-ink">{it.preparationNote}</span>}
                           <span className="text-xs text-ink-3">{it.areaName}</span>
                         </span>
                         {canMove && list.length > 1 && it.status === 'PREPARANDO' && <Button variant="secondary" size="sm" loading={move.isPending} onClick={() => move.mutate({list:[it],status:'LISTO'})}>Listo</Button>}

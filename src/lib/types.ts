@@ -55,7 +55,7 @@ export interface DiningTable { id: number; businessId: number; branchId: number;
 export interface PrepArea { id: number; businessId: number; branchId: number; name: string; active: boolean; printerDestination: string | null }
 
 export interface Order {
-  deliveryAddress?: string | null; contactPhone?: string | null
+  deliveryAddress?: string | null; contactPhone?: string | null; contactName?: string | null
   id: number; businessId: number; branchId: number; number: string; salesChannel: SalesChannel; status: OrderStatus
   customerId: number | null; tableId: number | null; guestCount: number | null
   subtotal: Money; discount: Money; tax: Money; deliveryFee: Money; total: Money; notes: string | null
@@ -63,7 +63,7 @@ export interface Order {
   recordDate?: string | null; createdAt?: string | null
 }
 export interface OrderItem {
-  confirmedAt?: string | null
+  confirmedAt?: string | null; preparationNote?: string | null
   id: number; orderId: number; productId: number; preparationAreaId: number | null; description: string
   quantity: number; unitPrice: Money; subtotal: Money; tax: Money; total: Money; status: OrderItemStatus
 }

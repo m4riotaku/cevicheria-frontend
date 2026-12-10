@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Lock, Unlock, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
-import { useAccounts, useAction, useEmployees, useOrders, useRegisters, useShifts } from '../lib/queries'
-import type { CashMovement, Shift } from '../lib/types'
+import { useAccounts, useAction, useEmployees, useOrders, useRegisters, useShifts, useTables } from '../lib/queries'
+import type { Bill, CashMovement, Shift } from '../lib/types'
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, OrderTag, PageHeader, Panel, Select, Spinner, Table, Textarea } from '../components/ui'
 import { channelLabel, dateTime, orderStatusLabel, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
@@ -26,6 +26,15 @@ export default function Caja() {
     enabled: canCash,
     refetchInterval: 10_000,
   })
+  const tables = useTables()
+  const bills = useQuery({
+    queryKey: ['bills', b, br],
+    queryFn: () => api.get<Bill[]>('/billing/bills', { businessId: b, branchId: br }),
+    enabled: s.can('COBRAR'),
+    refetchInterval: 10_000,
+  })
+  // Ya cobrados que siguen abiertos (falta entregar o emitir el comprobante): no se vuelven a sumar como deuda.
+  const paidOrders = useMemo(() => new Set((bills.data ?? []).filter((x) => x.status === 'PAGADA').map((x) => x.orderId)), [bills.data])
   const [openDlg, setOpenDlg] = useState(false)
   const [closeShift, setCloseShift] = useState<Shift | null>(null)
 
@@ -34,6 +43,7 @@ export default function Caja() {
     () => (orders.data ?? []).filter((o) => ['CONFIRMADO', 'PREPARANDO', 'LISTO', 'ENTREGADO'].includes(o.status)).sort((a, b) => (a.status === 'ENTREGADO' ? -1 : 1) - (b.status === 'ENTREGADO' ? -1 : 1) || a.id - b.id),
     [orders.data],
   )
+  const dueNow = toCharge.filter((o) => o.status === 'ENTREGADO' && !paidOrders.has(o.id))
   const regName = (id: number) => registers.data?.find((r) => r.id === id)?.name ?? `Caja ${id}`
   const accName = (id: number) => accounts.data?.find((a) => a.id === id)?.name ?? `Cuenta ${id}`
   const [mq, setMq] = useState('')
@@ -102,8 +112,8 @@ export default function Caja() {
           )}
           <div className="rounded-lg border border-line bg-surface p-5">
             <p className="text-sm font-semibold text-ink-2">Por cobrar ahora</p>
-            <p className="num mt-1 font-display text-5xl font-black">{soles(toCharge.filter((o) => o.status === 'ENTREGADO').reduce((t, o) => t + Number(o.total), 0))}</p>
-            <p className="mt-1 text-sm text-ink-3">{toCharge.filter((o) => o.status === 'ENTREGADO').length} pedidos entregados</p>
+            <p className="num mt-1 font-display text-5xl font-black">{soles(dueNow.reduce((t, o) => t + Number(o.total), 0))}</p>
+            <p className="mt-1 text-sm text-ink-3">{dueNow.length} {dueNow.length === 1 ? 'pedido entregado' : 'pedidos entregados'}</p>
           </div>
         </div>
       )}
@@ -120,15 +130,19 @@ export default function Caja() {
                 <td>
                   <OrderTag number={o.number} size="sm" tone={o.status === 'ENTREGADO' ? 'aji' : 'cian'} />
                 </td>
-                <td className="text-ink-2">{channelLabel[o.salesChannel]}</td>
+                <td className="text-ink-2">
+                  {o.salesChannel === 'MESA' ? `Mesa ${tables.data?.find((t) => t.id === o.tableId)?.number ?? ''}` : channelLabel[o.salesChannel]}
+                  {o.contactName && <span className="block max-w-[220px] truncate text-xs text-ink-3">{o.contactName}</span>}
+                </td>
                 <td>
                   <Badge tone={o.status === 'ENTREGADO' ? 'aji' : 'cian'}>{orderStatusLabel[o.status]}</Badge>
+                  {paidOrders.has(o.id) && <Badge tone="limon" className="ml-1.5">Pagado</Badge>}
                 </td>
                 <td className="num font-semibold">{soles(o.total)}</td>
                 <td className="text-right">
                   {s.can('COBRAR') && (
-                    <Button size="sm" variant={o.status === 'ENTREGADO' ? 'primary' : 'secondary'} onClick={() => nav(`/caja/cobrar/${o.id}`)}>
-                      Cobrar
+                    <Button size="sm" variant={o.status === 'ENTREGADO' && !paidOrders.has(o.id) ? 'primary' : 'secondary'} onClick={() => nav(`/caja/cobrar/${o.id}`)}>
+                      {paidOrders.has(o.id) ? 'Comprobante' : 'Cobrar'}
                     </Button>
                   )}
                 </td>
@@ -216,7 +230,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div>
       <p className="text-xs font-semibold text-white/60">{label}</p>
-      <p className={`num mt-1 font-display text-3xl font-black ${accent ? 'text-celeste' : ''}`}>{value}</p>
+      <p className={`num mt-1 font-display text-xl font-black sm:text-3xl ${accent ? 'text-celeste' : ''}`}>{value}</p>
     </div>
   )
 }

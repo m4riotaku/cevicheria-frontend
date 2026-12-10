@@ -38,7 +38,7 @@ export default function Mesas() {
                 <tr key={t.id}>
                   <td className="font-display text-2xl font-black">{t.number}</td>
                   <td className="text-ink-2">{t.zone ?? '—'}</td>
-                  <td>{t.capacity} personas</td>
+                  <td>{t.capacity} {t.capacity === 1 ? 'persona' : 'personas'}</td>
                   <td>
                     <Badge tone={t.status === 'DISPONIBLE' ? 'limon' : t.status === 'INACTIVA' ? 'neutral' : 'cobalt'}>{t.status.toLowerCase()}</Badge>
                   </td>

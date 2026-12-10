@@ -11,6 +11,7 @@ import type { Branch, Business, CatalogEntry, UserBusiness } from '../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Segmented, Select, Sheet, Spinner, Table } from '../components/ui'
 import CreateBusiness from '../components/CreateBusiness'
 import Logo from '../components/Logo'
+import { matches } from '../components/Filters'
 import { SeaBand } from '../components/Sea'
 
 const PERM_DESC: Record<string, string> = {
@@ -168,7 +169,7 @@ function BusinessesTab({ q }: { q: ReturnType<typeof useQuery<Row[]>> }) {
       (q.data ?? []).filter(
         (r) =>
           (status === 'all' || (status === 'active') === r.business.active) &&
-          `${r.business.name} ${r.business.legalName ?? ''} ${r.business.ruc ?? ''}`.toLowerCase().includes(term.toLowerCase()),
+          matches(term, r.business.name, r.business.legalName, r.business.ruc),
       ),
     [q.data, term, status],
   )
@@ -518,7 +519,7 @@ function UsersTab({ q }: { q: ReturnType<typeof useQuery<PlatformUser[]>> }) {
   const [term, setTerm] = useState('')
   const [reset, setReset] = useState<PlatformUser | null>(null)
   const [role, setRole] = useState<PlatformUser | null>(null)
-  const list = (q.data ?? []).filter((u) => `${u.userName} ${u.email}`.toLowerCase().includes(term.toLowerCase()))
+  const list = (q.data ?? []).filter((u) => matches(term, u.userName, u.email))
   const toggle = useAction((u: PlatformUser) => api.put(`/users/${u.id}`, { active: !u.active }), { invalidate: [['platform-users']], success: 'Cuenta actualizada' })
   return (
     <>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, Bike, ChefHat, Minus, Plus, Search, Send, Trash2, Wallet, XCircle, Check, Waves, Fish } from 'lucide-react'
 import { categoryIcon } from '../components/Sea'
+import { matches } from '../components/Filters'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
 import { useAction, useDeliveries, useMenu, useOrder, useOrderItems, useTables, useZones } from '../lib/queries'
@@ -24,6 +25,7 @@ export default function PedidoDetalle() {
   const o = order.data
   const editable = o?.status === 'ABIERTO' || o?.status === 'SOLICITADO'
   const live = (items.data ?? []).filter((i) => i.status !== 'ANULADO')
+  const units = live.reduce((t, i) => t + Number(i.quantity), 0)
   const table = tables.data?.find((t) => t.id === o?.tableId)
   const inv = [['order', b, br, orderId], ['order-items', b, br, orderId], ['orders'], ['tables']]
 
@@ -60,6 +62,7 @@ export default function PedidoDetalle() {
           <div>
             <p className="text-lg font-bold">
               {o.salesChannel === 'MESA' ? `Mesa ${table?.number ?? ''}` : channelLabel[o.salesChannel]}
+              {o.contactName && <span className="font-normal text-ink-3"> · {o.contactName}</span>}
               {o.salesChannel === 'MESA' && o.guestCount ? <span className="font-normal text-ink-3"> · {o.guestCount} {o.guestCount === 1 ? 'comensal' : 'comensales'}</span> : null}
             </p>
             <Badge tone={orderTone[o.status]} dot>
@@ -79,7 +82,7 @@ export default function PedidoDetalle() {
         <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-raise">
           <div className="flex items-center justify-between bg-abyss px-5 py-4 text-white">
             <p className="font-display text-2xl font-extrabold uppercase">Comanda</p>
-            <span className="text-sm text-white/70">{live.length} {live.length === 1 ? 'plato' : 'platos'}</span>
+            <span className="text-sm text-white/70">{units} {units === 1 ? 'plato' : 'platos'}</span>
           </div>
           {items.isLoading ? (
             <Spinner />
@@ -133,7 +136,7 @@ export default function PedidoDetalle() {
       {/* Barra inferior en móvil: el total y la comanda siempre a mano */}
       <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur xl:hidden">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-ink-3">{live.length} {live.length === 1 ? 'plato' : 'platos'}</p>
+          <p className="text-xs text-ink-3">{units} {units === 1 ? 'plato' : 'platos'}</p>
           <p className="num font-display text-2xl leading-none font-black">{soles(o.total)}</p>
         </div>
         <Button onClick={() => document.getElementById('comanda')?.scrollIntoView({ behavior: 'smooth' })}>Ver comanda</Button>
@@ -165,8 +168,14 @@ function Row({ label, value }: { label: string; value: string }) {
 function ItemRow({ item, editable }: { item: OrderItem; editable: boolean }) {
   const { b, br } = useScope()
   const inv = [['order-items', b, br, item.orderId], ['order', b, br, item.orderId], ['orders']]
-  const update = useAction((qty: number) => api.put(`/orders/items/${item.id}`, { quantity: qty, preparationNote: null }, { businessId: b, branchId: br }), { invalidate: inv })
+  const update = useAction((qty: number) => api.put(`/orders/items/${item.id}`, { quantity: qty, preparationNote: item.preparationNote ?? null }, { businessId: b, branchId: br }), { invalidate: inv })
   const remove = useAction(() => api.del(`/orders/items/${item.id}`, { businessId: b, branchId: br }), { invalidate: inv })
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [note, setNote] = useState(item.preparationNote ?? '')
+  const saveNote = useAction(
+    () => api.put(`/orders/items/${item.id}`, { quantity: item.quantity, preparationNote: note.trim() || null }, { businessId: b, branchId: br }),
+    { invalidate: inv, onSuccess: () => setNoteOpen(false) },
+  )
   const qty = Number(item.quantity)
   return (
     <motion.li layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }} className="px-5 py-3">
@@ -176,6 +185,7 @@ function ItemRow({ item, editable }: { item: OrderItem; editable: boolean }) {
           <p className="num text-sm text-ink-3">
             {soles(item.unitPrice)} c/u
           </p>
+          {item.preparationNote && !noteOpen && <p className="mt-1 text-sm font-semibold break-words text-aji-ink">{item.preparationNote}</p>}
         </div>
         <span className="num font-semibold">{soles(item.total)}</span>
       </div>
@@ -192,17 +202,33 @@ function ItemRow({ item, editable }: { item: OrderItem; editable: boolean }) {
             <button aria-label="Quitar plato" className="press ml-1 grid size-9 place-items-center rounded-sm text-chicha-ink hover:bg-chicha-bg" disabled={remove.isPending} onClick={() => remove.mutate(undefined)}>
               <Trash2 className="size-4" />
             </button>
+            <button type="button" aria-expanded={noteOpen} className="press h-9 rounded-sm px-2 text-sm font-semibold whitespace-nowrap text-cobalt hover:bg-cobalt-50" onClick={() => { setNote(item.preparationNote ?? ''); setNoteOpen((v) => !v) }}>
+              {item.preparationNote ? 'Editar' : 'Nota'}
+            </button>
           </div>
         ) : (
           <span className="num text-sm text-ink-2">× {qty}</span>
         )}
         <Badge tone={itemTone[item.status]}>{itemStatusLabel[item.status]}</Badge>
       </div>
+      {editable && noteOpen && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            saveNote.mutate(undefined)
+          }}
+        >
+          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={150} autoFocus placeholder="Sin ají, sin cebolla, término…" aria-label={`Nota para cocina: ${item.description}`} className="h-9 min-w-0 text-sm" />
+          <Button size="sm" type="submit" loading={saveNote.isPending}>Guardar</Button>
+        </form>
+      )}
     </motion.li>
   )
 }
 
 function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) {
+  const s = useSession()
   const { b, br } = useScope()
   const menu = useMenu()
   const [q, setQ] = useState('')
@@ -214,10 +240,17 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
     [menu.data, channel],
   )
   const cats = useMemo(() => ['Todo', ...new Set(list.map((p) => p.product.category?.name ?? 'Carta'))], [list])
-  const shown = list.filter((p) => (cat === 'Todo' || (p.product.category?.name ?? 'Carta') === cat) && p.product.name.toLowerCase().includes(q.toLowerCase()))
+  const shown = list.filter((p) => (cat === 'Todo' || (p.product.category?.name ?? 'Carta') === cat) && matches(q, p.product.name, p.product.category?.name))
 
   const add = useAction(
-    (p: BranchProduct) => api.post('/orders/items', { businessId: b, branchId: br, orderId, productId: p.product.id, quantity: 1, preparationNote: null }),
+    async (p: BranchProduct) => {
+      // Tocar otra vez el mismo plato suma una unidad a su línea; los que llevan nota quedan aparte.
+      const current = await api.get<OrderItem[]>(`/orders/${orderId}/items`, { businessId: b, branchId: br })
+      const same = current.find((i) => i.productId === p.product.id && i.status === 'PENDIENTE' && !i.preparationNote)
+      return same
+        ? api.put(`/orders/items/${same.id}`, { quantity: Number(same.quantity) + 1, preparationNote: null }, { businessId: b, branchId: br })
+        : api.post('/orders/items', { businessId: b, branchId: br, orderId, productId: p.product.id, quantity: 1, preparationNote: null })
+    },
     {
       invalidate: [['order-items', b, br, orderId], ['order', b, br, orderId], ['orders']],
       onSuccess: () => setPending(null),
@@ -229,7 +262,7 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
   if (!list.length)
     return (
       <div className="rounded-lg border border-line bg-surface">
-        <Empty title={`No hay platos con precio para ${channelLabel[channel]?.toLowerCase()}`}>Configura precios por canal en Gestión → Carta y precios.</Empty>
+        <Empty title={`No hay platos con precio para ${channelLabel[channel]?.toLowerCase()}`}>{s.isAdmin ? 'Configura precios por canal en Gestión → Carta y precios.' : 'Pide al administrador que ponga los precios de este canal.'}</Empty>
       </div>
     )
 
