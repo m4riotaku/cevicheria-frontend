@@ -9,6 +9,7 @@ import { useMyEmployeeId } from '../../lib/queries'
 import { isValidDni } from '../../lib/peru'
 import BranchDialog from '../../components/BranchDialog'
 import { BusinessTax } from '../../components/SalesTax'
+import { DniField } from '../../components/DocumentLookup'
 import type { Branch } from '../../lib/types'
 import { Badge, Button, Dialog, Field, Input, PageHeader, Panel, Spinner, Table } from '../../components/ui'
 
@@ -135,9 +136,9 @@ function PrepareDialog({ open, onClose, b, br }: { open: boolean; onClose: () =>
           {!linked && (
             <div className="grid gap-4 sm:grid-cols-2">
               <p className="text-sm font-semibold sm:col-span-2">Tus datos, para que tus ventas y cobros queden a tu nombre</p>
+              <DniField businessId={b} className="sm:col-span-2" value={p.dni} names={p} onChange={(dni, x) => setP((v) => ({ ...v, ...x, dni }))} />
               <Field label="Nombres">{(id) => <Input id={id} value={p.firstNames} maxLength={100} onChange={(e) => setP({ ...p, firstNames: e.target.value })} />}</Field>
               <Field label="Apellidos">{(id) => <Input id={id} value={p.lastNames} maxLength={100} onChange={(e) => setP({ ...p, lastNames: e.target.value })} />}</Field>
-              <Field label="DNI" error={p.dni && !isValidDni(p.dni) ? 'El DNI tiene 8 dígitos.' : undefined}>{(id) => <Input id={id} value={p.dni} inputMode="numeric" maxLength={8} onChange={(e) => setP({ ...p, dni: e.target.value.trim() })} />}</Field>
             </div>
           )}
         </div>

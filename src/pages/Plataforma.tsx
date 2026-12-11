@@ -13,6 +13,7 @@ import CreateBusiness from '../components/CreateBusiness'
 import Logo from '../components/Logo'
 import BranchDialog, { branchBody } from '../components/BranchDialog'
 import { BusinessTax } from '../components/SalesTax'
+import { RucField } from '../components/DocumentLookup'
 import { matches } from '../components/Filters'
 import { SeaBand } from '../components/Sea'
 
@@ -269,9 +270,7 @@ function BusinessData({ b }: { b: Business }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nombre comercial">{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
         <Field label="Razón social">{(id) => <Input id={id} value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} />}</Field>
-        <Field label="RUC" error={rucOk ? undefined : 'RUC no válido: 11 dígitos y dígito verificador correcto.'}>
-          {(id) => <Input id={id} value={f.ruc} maxLength={11} inputMode="numeric" onChange={(e) => setF({ ...f, ruc: e.target.value.trim() })} />}
-        </Field>
+        <RucField value={f.ruc} onChange={(ruc) => setF((v) => ({ ...v, ruc }))} onFound={(x) => setF((v) => ({ ...v, legalName: x.legalName || v.legalName }))} />
         <Field label="Formato">{(id) => <Input id={id} value={f.businessFormat} onChange={(e) => setF({ ...f, businessFormat: e.target.value })} placeholder="Cevichería" />}</Field>
       </div>
       <Button className="mt-3" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={!dirty || !f.name.trim() || !rucOk}>

@@ -7,6 +7,7 @@ import { PERMISSIONS, useScope } from '../../lib/session'
 import { useAction, useEmployees } from '../../lib/queries'
 import type { CatalogEntry, Employee, SecurityRole, UserBusiness, UserRole } from '../../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
+import { DniField } from '../../components/DocumentLookup'
 import { FilterBar, matches, SearchInput } from '../../components/Filters'
 import { employeeName } from '../../components/NewOrder'
 import { localDate } from '../../lib/dates'
@@ -290,9 +291,9 @@ function EmployeeDialog({ open, onClose }: { open: boolean; onClose: () => void 
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombres">{(id) => <Input id={id} value={first} onChange={(e) => setFirst(e.target.value)} autoFocus />}</Field>
+        <DniField businessId={b} className="sm:col-span-2" value={dni} names={{ firstNames: first, lastNames: last }} onChange={(v, x) => { setDni(v); if (x) { setFirst(x.firstNames); setLast(x.lastNames) } }} />
+        <Field label="Nombres">{(id) => <Input id={id} value={first} onChange={(e) => setFirst(e.target.value)} />}</Field>
         <Field label="Apellidos">{(id) => <Input id={id} value={last} onChange={(e) => setLast(e.target.value)} />}</Field>
-        <Field label="DNI" error={dni && !/^\d{8}$/.test(dni) ? 'El DNI tiene 8 dígitos.' : undefined}>{(id) => <Input id={id} value={dni} onChange={(e) => setDni(e.target.value.trim())} inputMode="numeric" maxLength={8} />}</Field>
         <Field label="Teléfono">{(id) => <Input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />}</Field>
       </div>
     </Dialog>
