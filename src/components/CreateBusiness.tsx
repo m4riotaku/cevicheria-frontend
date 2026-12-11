@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { api, errorMessage } from '../lib/api'
 import { createBusinessWithBranch, type NewBusinessInput } from '../lib/setup'
-import { isValidRuc } from '../lib/peru'
+import { findDepartment, isValidRuc, placeName } from '../lib/peru'
 import type { Branch, Business, UserBusiness } from '../lib/types'
 import { Button, Dialog, Field, Input, Segmented } from './ui'
+import { RucField, type Company } from './DocumentLookup'
 import { CompanySize, PlaceFields, usePlaceTax } from './SalesTax'
 
 const EMPTY: NewBusinessInput = { name: '', legalName: '', ruc: '', branchName: 'Local principal', address: '', district: '', province: '', department: '', phone: '' }
@@ -36,6 +37,34 @@ export default function CreateBusiness({ open, onClose, onCreated }: { open: boo
   const rucOk = !f.ruc || isValidRuc(f.ruc)
   const passOk = [...owner.password].length >= 15
   const valid = f.name.trim() && f.address.trim() && ready && f.legalName.trim() && rucOk && owner.email.includes('@') && (mode === 'existing' || (owner.userName.trim() && passOk))
+
+  // Al cambiar el RUC se borra lo que llenó la consulta anterior; lo que escribió la persona se queda.
+  const auto = useRef<Partial<NewBusinessInput>>({})
+  const [filled, setFilled] = useState(false)
+  function changeRuc(ruc: string) {
+    const before = auto.current
+    auto.current = {}
+    setFilled(false)
+    setF((v) => {
+      const next = { ...v, ruc }
+      for (const k of Object.keys(before) as (keyof NewBusinessInput)[]) if (v[k] === before[k]) next[k] = ''
+      return next
+    })
+  }
+  function fill(x: Company) {
+    const data: Partial<NewBusinessInput> = { legalName: x.legalName }
+    if (!f.name.trim()) data.name = x.tradeName || x.legalName
+    if (!f.phone.trim()) data.phone = x.phone
+    // La dirección y la zona van juntas: si ya escribió dónde está el local, no se tocan.
+    const placed = [f.address, f.department, f.province, f.district].some((v) => v?.trim())
+    if (!placed) {
+      data.address = x.address
+      if (x.department) Object.assign(data, { department: findDepartment(x.department), province: placeName(x.province), district: placeName(x.district) })
+    }
+    auto.current = data
+    setFilled(!placed && !!x.address)
+    setF((v) => ({ ...v, ...data }))
+  }
 
   async function run() {
     setBusy(true)
@@ -78,6 +107,8 @@ export default function CreateBusiness({ open, onClose, onCreated }: { open: boo
     if (busy) return
     setF(EMPTY)
     setSmall(true)
+    setFilled(false)
+    auto.current = {}
     setOwner({ userName: '', email: '', password: '' })
     setLog([])
     setDone(false)
@@ -142,16 +173,14 @@ export default function CreateBusiness({ open, onClose, onCreated }: { open: boo
         <div className="space-y-5">
           {made.business && <p className="rounded-md bg-celeste-bg px-4 py-3 text-sm text-celeste-ink">{made.business.name} ya está registrada. Falta {made.branch ? 'la cuenta del dueño' : 'el local y la cuenta del dueño'}.</p>}
           <fieldset disabled={!!made.branch} className={made.branch ? 'hidden' : 'grid gap-4 sm:grid-cols-2'}>
-            <Field label="Nombre comercial" className="sm:col-span-2">
-              {(id) => <Input id={id} value={f.name} onChange={set('name')} placeholder="Cevichería El Chavo" autoFocus />}
+            <RucField className="sm:col-span-2" value={f.ruc} onChange={changeRuc} onFound={fill} hint="Al completarlo se llenan los datos de SUNAT. Es opcional: sin RUC, los comprobantes salen sin él." />
+            <Field label="Nombre comercial">
+              {(id) => <Input id={id} value={f.name} onChange={set('name')} placeholder="Cevichería El Chavo" />}
             </Field>
             <Field label="Razón social">{(id) => <Input id={id} value={f.legalName} onChange={set('legalName')} placeholder="El Chavo S.A.C." />}</Field>
-            <Field label="RUC" hint="Opcional. Sin RUC, los comprobantes salen sin él." error={rucOk ? undefined : 'El RUC no es válido: revisa los 11 dígitos.'}>
-              {(id) => <Input id={id} value={f.ruc} onChange={set('ruc')} inputMode="numeric" maxLength={11} placeholder="20123456789" />}
-            </Field>
             <Field label="Nombre del local">{(id) => <Input id={id} value={f.branchName} onChange={set('branchName')} />}</Field>
             <Field label="Teléfono del local">{(id) => <Input id={id} value={f.phone} onChange={set('phone')} inputMode="tel" />}</Field>
-            <Field label="Dirección" className="sm:col-span-2">{(id) => <Input id={id} value={f.address} onChange={set('address')} placeholder="Jr. Lima 345" />}</Field>
+            <Field label="Dirección del local" className="sm:col-span-2" hint={filled ? 'SUNAT da la dirección fiscal. Si el local está en otro sitio, corrige la dirección y la zona.' : undefined}>{(id) => <Input id={id} value={f.address} onChange={set('address')} placeholder="Jr. Lima 345" />}</Field>
             <PlaceFields value={f} onChange={(p) => setF({ ...f, ...p })} tax={tax} />
             {tax?.zone === 'GRAVADO' && <CompanySize small={small} tax={tax} onChange={setSmall} />}
           </fieldset>

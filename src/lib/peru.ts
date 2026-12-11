@@ -26,4 +26,7 @@ export const BOLETA_ID_THRESHOLD = 700
 export const DEPARTMENTS = ['Amazonas', 'Áncash', 'Apurímac', 'Arequipa', 'Ayacucho', 'Cajamarca', 'Callao', 'Cusco', 'Huancavelica', 'Huánuco', 'Ica', 'Junín', 'La Libertad', 'Lambayeque', 'Lima', 'Loreto', 'Madre de Dios', 'Moquegua', 'Pasco', 'Piura', 'Puno', 'San Martín', 'Tacna', 'Tumbes', 'Ucayali']
 
 const plain = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
-export const findDepartment = (x?: string | null) => DEPARTMENTS.find((d) => plain(d) === plain(x ?? '')) ?? ''
+export const findDepartment = (x?: string | null) => DEPARTMENTS.find((d) => plain(d) === plain(x ?? '')) ?? (/callao/i.test(x ?? '') ? 'Callao' : '')
+
+/** SUNAT responde en mayúsculas: «LA CONVENCION» → «La Convencion». */
+export const placeName = (x: string) => x.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y) /g, (c) => c.toLowerCase())
