@@ -283,7 +283,7 @@ function OpenShift({ open, onClose }: { open: boolean; onClose: () => void }) {
               </Select>
             )}
           </Field>
-          <Field label="Fondo inicial en efectivo (S/)">{(id) => <Input id={id} type="number" min={0} step="0.10" value={fund} onChange={(e) => setFund(e.target.value)} />}</Field>
+          <Field label="Fondo inicial en efectivo (S/)">{(id) => <Input id={id} type="number" min={0} step="0.01" value={fund} onChange={(e) => setFund(e.target.value)} />}</Field>
           <Field label="Responsable">
             {(id) => (
               <Select id={id} value={empId} onChange={(e) => setEmp(e.target.value)}>
@@ -355,7 +355,7 @@ function CloseShift({ shift, onClose }: { shift: Shift | null; onClose: () => vo
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-ink-2">Cuenta el efectivo de la gaveta. El sistema calcula lo esperado y registra la diferencia.</p>
-          <Field label="Efectivo contado (S/)">{(id) => <Input id={id} type="number" min={0} step="0.10" value={counted} onChange={(e) => setCounted(e.target.value)} autoFocus />}</Field>
+          <Field label="Efectivo contado (S/)">{(id) => <Input id={id} type="number" min={0} step="0.01" value={counted} onChange={(e) => setCounted(e.target.value)} autoFocus />}</Field>
           <Field label="Observaciones">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
         </div>
       )}

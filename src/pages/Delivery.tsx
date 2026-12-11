@@ -198,7 +198,7 @@ function ZoneDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre" className="sm:col-span-2">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tarapoto centro" />}</Field>
-        <Field label="Tarifa (S/)">{(id) => <Input id={id} type="number" min={0} step="0.5" value={fee} onChange={(e) => setFee(e.target.value)} />}</Field>
+        <Field label="Tarifa (S/)">{(id) => <Input id={id} type="number" min={0} step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} />}</Field>
         <Field label="Pedido mínimo (S/)">{(id) => <Input id={id} type="number" min={0} value={min} onChange={(e) => setMin(e.target.value)} />}</Field>
         <Field label="Tiempo estimado (min)">{(id) => <Input id={id} type="number" min={1} value={mins} onChange={(e) => setMins(e.target.value)} />}</Field>
       </div>

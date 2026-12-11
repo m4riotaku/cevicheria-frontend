@@ -128,11 +128,13 @@ export function useZones() {
 /** Mutación con toast de error y refresco de las consultas indicadas. */
 export function useAction<TVars, TRes = unknown>(
   fn: (vars: TVars) => Promise<TRes>,
-  opts: { invalidate?: QueryKey[]; success?: string | ((r: TRes) => string); onSuccess?: (r: TRes, v: TVars) => void } = {},
+  opts: { invalidate?: QueryKey[]; success?: string | ((r: TRes) => string); onSuccess?: (r: TRes, v: TVars) => void; queue?: string } = {},
 ) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
+    // Con «queue», los toques seguidos se atienden de uno en uno y en orden.
+    scope: opts.queue ? { id: opts.queue } : undefined,
     onSuccess: (r, v) => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }))
       if (opts.success) toast.success(typeof opts.success === 'function' ? opts.success(r) : opts.success)

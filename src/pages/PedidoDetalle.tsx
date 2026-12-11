@@ -10,6 +10,7 @@ import { useScope, useSession } from '../lib/session'
 import { useAction, useDeliveries, useMenu, useOrder, useOrderItems, useTables, useZones } from '../lib/queries'
 import type { BranchProduct, OrderItem } from '../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, itemTone, orderTone, OrderTag, Select, Spinner, Textarea } from '../components/ui'
+import { isValidPhone, PHONE_ERROR } from '../lib/peru'
 import { finalFee, channelLabel, itemStatusLabel, orderStatusLabel, soles } from '../lib/format'
 
 export default function PedidoDetalle() {
@@ -22,17 +23,22 @@ export default function PedidoDetalle() {
   const items = useOrderItems(orderId, true)
   const tables = useTables()
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   const o = order.data
   const editable = o?.status === 'ABIERTO' || o?.status === 'SOLICITADO'
   const live = (items.data ?? []).filter((i) => i.status !== 'ANULADO')
+  // El cliente puede pedir algo más mientras siga en el local; el servidor rechaza si ya pagó.
+  const extra = !!o && s.can('PEDIDOS') && (['CONFIRMADO', 'PREPARANDO', 'LISTO'].includes(o.status) || (o.status === 'ENTREGADO' && o.salesChannel === 'MESA'))
+  const unsent = live.filter((i) => i.status === 'PENDIENTE').reduce((t, i) => t + Number(i.quantity), 0)
   const units = live.reduce((t, i) => t + Number(i.quantity), 0)
   const table = tables.data?.find((t) => t.id === o?.tableId)
-  const inv = [['order', b, br, orderId], ['order-items', b, br, orderId], ['orders'], ['tables']]
+  const inv = [['order', b, br, orderId], ['order-items', b, br, orderId], ['orders'], ['tables'], ['kitchen'], ['bill-of']]
 
   const confirm = useAction(() => api.put(`/orders/${orderId}/confirm`, undefined, { businessId: b, branchId: br }), {
     invalidate: inv,
     success: 'Comanda enviada a cocina',
+    onSuccess: () => setAdding(false),
   })
   const deliverAll = useAction(
     async (list: OrderItem[]) => {
@@ -72,7 +78,15 @@ export default function PedidoDetalle() {
             </Badge>
           </div>
         </div>
-        {editable && s.can('PEDIDOS') ? (
+        {extra && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+            <p className="text-sm text-ink-2">{adding ? 'Elige los platos y luego envíalos a cocina.' : '¿El cliente quiere algo más?'}</p>
+            <Button variant="secondary" icon={adding ? undefined : <Plus className="size-4" />} onClick={() => setAdding((v) => !v)}>
+              {adding ? 'Ver avance del pedido' : 'Agregar más platos'}
+            </Button>
+          </div>
+        )}
+        {(editable && s.can('PEDIDOS')) || (extra && adding) ? (
           <MenuPicker orderId={orderId} channel={o.salesChannel} />
         ) : (
           <StatusPanel status={o.status} channel={o.salesChannel} orderId={orderId} />
@@ -94,7 +108,7 @@ export default function PedidoDetalle() {
             <ul className="max-h-[48vh] divide-y divide-line-2 overflow-y-auto">
               <AnimatePresence initial={false}>
                 {live.map((it) => (
-                  <ItemRow key={it.id} item={it} editable={editable && s.can('PEDIDOS')} />
+                  <ItemRow key={it.id} item={it} editable={it.status === 'PENDIENTE' && (extra || (editable && s.can('PEDIDOS')))} />
                 ))}
               </AnimatePresence>
             </ul>
@@ -111,9 +125,9 @@ export default function PedidoDetalle() {
           </dl>
           {o.notes && <p className="mx-5 mb-4 rounded-md bg-aji-bg px-3 py-2 text-sm text-aji-ink">{o.notes}</p>}
           <div className="space-y-2 border-t border-line-2 p-4">
-            {editable && s.can('PEDIDOS') && (
+            {((editable && s.can('PEDIDOS')) || (extra && unsent > 0)) && (
               <Button size="lg" className="w-full" icon={<Send className="size-4.5" />} disabled={!live.length} loading={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
-                Enviar a cocina
+                {editable ? 'Enviar a cocina' : `Enviar ${unsent} más a cocina`}
               </Button>
             )}
             {o.salesChannel !== 'DELIVERY' && ready.length > 0 && s.can('PEDIDOS') && (
@@ -122,10 +136,11 @@ export default function PedidoDetalle() {
               </Button>
             )}
             {!editable && !['CERRADO', 'ANULADO'].includes(o.status) && s.can('COBRAR') && (
-              <Button size="lg" variant={o.status === 'ENTREGADO' ? 'primary' : 'secondary'} className="w-full" icon={<Wallet className="size-4.5" />} onClick={() => nav(`/caja/cobrar/${o.id}`)}>
+              <Button size="lg" variant={o.status === 'ENTREGADO' ? 'primary' : 'secondary'} className="w-full" icon={<Wallet className="size-4.5" />} disabled={unsent > 0} onClick={() => nav(`/caja/cobrar/${o.id}`)}>
                 Cobrar {soles(o.total)}
               </Button>
             )}
+            {!editable && unsent > 0 && <p className="text-center text-sm text-aji-ink">Envía o quita lo agregado antes de cobrar.</p>}
             {((editable && s.can('PEDIDOS')) || (!editable && !['CERRADO', 'ANULADO'].includes(o.status) && s.can('CONFIGURAR'))) && (
               <Button variant="ghost" className="w-full text-chicha-ink" icon={<XCircle className="size-4" />} onClick={() => setCancelOpen(true)}>
                 Anular pedido
@@ -170,7 +185,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function ItemRow({ item, editable }: { item: OrderItem; editable: boolean }) {
   const { b, br } = useScope()
-  const inv = [['order-items', b, br, item.orderId], ['order', b, br, item.orderId], ['orders']]
+  const inv = [['order-items', b, br, item.orderId], ['order', b, br, item.orderId], ['orders'], ['bill-of']]
   const update = useAction((qty: number) => api.put(`/orders/items/${item.id}`, { quantity: qty, preparationNote: item.preparationNote ?? null }, { businessId: b, branchId: br }), { invalidate: inv })
   const remove = useAction(() => api.del(`/orders/items/${item.id}`, { businessId: b, branchId: br }), { invalidate: inv })
   const [noteOpen, setNoteOpen] = useState(false)
@@ -255,7 +270,8 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
         : api.post('/orders/items', { businessId: b, branchId: br, orderId, productId: p.product.id, quantity: 1, preparationNote: null })
     },
     {
-      invalidate: [['order-items', b, br, orderId], ['order', b, br, orderId], ['orders']],
+      queue: `pedido-${orderId}`,
+      invalidate: [['order-items', b, br, orderId], ['order', b, br, orderId], ['orders'], ['bill-of']],
       onSuccess: () => setPending(null),
     },
   )
@@ -296,8 +312,8 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
               setPending(p.id)
               add.mutate(p)
             }}
-            disabled={add.isPending && pending === p.id}
-            className="press group flex min-h-[132px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-left hover:border-cobalt hover:shadow-raise disabled:opacity-60"
+            aria-busy={add.isPending && pending === p.id}
+            className="press group flex min-h-[132px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-left hover:border-cobalt hover:shadow-raise aria-busy:opacity-60"
           >
             <DishPhoto url={p.product.imageUrl} className="h-24 w-full object-cover" />
             <span className="flex flex-1 flex-col p-3.5">
@@ -450,12 +466,12 @@ function DeliveryBox({ orderId, status, initialAddress }: { orderId: number; sta
           <Field label="Referencia">{(id) => <Input id={id} value={ref} onChange={(e) => setRef(e.target.value)} />}</Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Repartidor">{(id) => <Input id={id} value={driver} onChange={(e) => setDriver(e.target.value)} />}</Field>
-            <Field label="Teléfono del repartidor (opcional)">{(id) => <Input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+            <Field label="Teléfono del repartidor (opcional)" error={isValidPhone(phone) ? undefined : PHONE_ERROR}>{(id) => <Input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
           </div>
           {canCharge && <Field label="Cobro">{id => <Select id={id} value={payNow ? 'ahora' : 'entrega'} onChange={e => setPayNow(e.target.value === 'ahora')}>
             <option value="entrega">Cobrar al entregar</option><option value="ahora">Cobrar ahora en caja</option>
           </Select>}</Field>}
-          <Button className="w-full" disabled={!zone || !address.trim()} loading={create.isPending} onClick={() => create.mutate(undefined)}>
+          <Button className="w-full" disabled={!zone || !address.trim() || !isValidPhone(phone)} loading={create.isPending} onClick={() => create.mutate(undefined)}>
             Programar envío
           </Button>
         </div>

@@ -194,7 +194,7 @@ function PriceCell({ bp, last }: { bp: BranchProduct; last: boolean }) {
       }}
     >
       <span className="text-sm text-ink-3">S/</span>
-      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.5" min={0} className="num h-9 w-24 px-2" aria-label={`Precio ${bp.salesChannel}`} onBlur={() => empty && last && setV(String(bp.price))} />
+      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.01" min={0} className="num h-9 w-24 px-2" aria-label={`Precio ${bp.salesChannel}`} onBlur={() => empty && last && setV(String(bp.price))} />
       {empty && !last && (
         <button type="button" disabled={drop.isPending} onClick={() => drop.mutate(undefined)} className="grid size-8 place-items-center rounded-sm bg-chicha-bg text-chicha-ink" aria-label={`Dejar de vender en ${channel}`} title={`Dejar de vender en ${channel}`}>
           <Trash2 className="size-4" />
@@ -223,7 +223,7 @@ function AddPrice({ like, channel }: { like: BranchProduct; channel: SalesChanne
   return (
     <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (v !== '' && Number(v) >= 0) save.mutate(undefined) }}>
       <span className="text-sm text-ink-3">S/</span>
-      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.5" min={0} placeholder="Sin precio" className="num h-9 w-24 px-2" aria-label={`Agregar precio ${channel}`} />
+      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.01" min={0} placeholder="Sin precio" className="num h-9 w-24 px-2" aria-label={`Agregar precio ${channel}`} />
       {v !== '' && (
         <button type="submit" disabled={save.isPending} className="grid size-8 place-items-center rounded-sm bg-cobalt text-white" aria-label="Guardar precio">
           <Check className="size-4" />
@@ -514,7 +514,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="grid grid-cols-3 gap-3 sm:col-span-2">
           {CHANNELS.map((c) => (
             <Field key={c} label={`Precio ${c === 'MESA' ? 'mesa' : c === 'LLEVAR' ? 'para llevar' : 'delivery'}`}>
-              {(id) => <Input id={id} type="number" min={0} step="0.5" value={prices[c]} onChange={(e) => setPrices((p) => ({ ...p, [c]: e.target.value }))} placeholder="S/" />}
+              {(id) => <Input id={id} type="number" min={0} step="0.01" value={prices[c]} onChange={(e) => setPrices((p) => ({ ...p, [c]: e.target.value }))} placeholder="S/" />}
             </Field>
           ))}
         </div>

@@ -47,6 +47,8 @@ export default function Cobro() {
       const bills = await api.get<Bill[]>('/billing/bills', { businessId: b, branchId: br })
       return bills.find((x) => x.orderId === orderId && x.status !== 'ANULADA') ?? null
     },
+    // Agregar platos anula la cuenta anterior: al entrar siempre se consulta la vigente.
+    gcTime: 0,
   })
   const bill = billQ.data ?? null
 
@@ -58,13 +60,14 @@ export default function Cobro() {
 
   // Genera la cuenta y sus detalles automáticamente (idempotente).
   const preparing = useRef(false)
+  const prepared = useRef<number | null>(null)
   const [prepError, setPrepError] = useState<string | null>(null)
   const live = useMemo(() => (items.data ?? []).filter((i) => i.status !== 'ANULADO'), [items.data])
   const o = order.data
   const confirmed = !!o && !['ABIERTO', 'SOLICITADO', 'ANULADO'].includes(o.status)
 
   useEffect(() => {
-    if (!o || !confirmed || billQ.isLoading || items.isLoading || preparing.current || o.status === 'CERRADO') return
+    if (!o || !confirmed || billQ.isLoading || items.isLoading || preparing.current || o.status === 'CERRADO' || (bill && prepared.current === bill.id)) return
     preparing.current = true
     ;(async () => {
       try {
@@ -81,7 +84,8 @@ export default function Cobro() {
         }
         if (current.status === 'ABIERTA') {
           const existing = await api.get<BillItem[]>(`/billing/bills/${current.id}/items`, { businessId: b, branchId: br })
-          for (const it of live) {
+          const fresh = await api.get<OrderItem[]>(`/orders/${orderId}/items`, { businessId: b, branchId: br })
+          for (const it of fresh.filter((i) => i.status !== 'ANULADO')) {
             if (existing.some((e) => e.orderItemId === it.id)) continue
             await api.post('/billing/bill-items', {
               businessId: b, branchId: br, orderBillId: current.id, orderItemId: it.id, quantity: it.quantity,
@@ -89,14 +93,16 @@ export default function Cobro() {
             })
           }
         }
-        await qc.invalidateQueries({ queryKey: ['bill-of', b, br, orderId] })
+        prepared.current = current.id
+        await Promise.all([['bill-of', b, br, orderId], ['order', b, br, orderId], ['order-items', b, br, orderId]].map((queryKey) => qc.invalidateQueries({ queryKey })))
         setPrepError(null)
+        preparing.current = false
       } catch (e) {
         setPrepError(errorMessage(e))
         preparing.current = false
       }
     })()
-  }, [o, confirmed, bill, billQ.isLoading, items.isLoading, live, b, br, orderId, qc])
+  }, [o, confirmed, bill, billQ.isLoading, items.isLoading, b, br, orderId, qc])
 
   if (order.isLoading || billQ.isLoading) return <Spinner />
   if (order.isError || !o) return <ErrorNote error={order.error} />
@@ -232,13 +238,15 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
   const myId = useMyEmployeeId()
   const responsible = emp || String(emps.find((e) => e.id === myId)?.id ?? openShift?.responsibleEmployeeId ?? branch.responsibleEmployeeId ?? emps[0]?.id ?? '')
   const amt = Number(amount)
-  const tipN = tip ? Math.max(Number(tip), 0) : 0
+  const tipN = tip ? Number(tip) : 0
   // Lo que el cliente entrega cubre el importe más la propina; el vuelto sale de ese total.
   const due = round2(amt + tipN)
   const rec = Number(received)
   const change = method === 'EFECTIVO' && received ? round2(rec - due) : 0
   // Clave del intento de cobro: se conserva si falla la red, así el reintento no cobra dos veces.
   const attempt = useRef<string | null>(null)
+  // Frena el segundo clic antes de que el botón alcance a desactivarse.
+  const sending = useRef(false)
   const cash = method === 'EFECTIVO'
 
   const problem = !account
@@ -249,6 +257,8 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
         ? 'Elige al responsable del cobro.'
         : amt <= 0 || amt > remaining + 0.001
           ? `El importe debe estar entre S/ 0.01 y ${soles(remaining)}.`
+          : tipN < 0
+            ? 'La propina no puede ser negativa.'
           : cash && received && rec < due
             ? 'El efectivo recibido no cubre el importe más la propina.'
             : !cash && !checked
@@ -256,13 +266,14 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
               : null
 
   async function pay() {
-    if (!account) return
+    if (!account || sending.current) return
+    sending.current = true
     setBusy(true)
     if (!attempt.current) attempt.current = opKey('pago')
     const key = attempt.current
     try {
       // Un solo paso en el servidor: si algo falla (p. ej. otro cajero cobró la misma cuenta) no queda nada registrado.
-      await api.post('/billing/collections', {
+      const done = await api.post<{ payment: { amount: number } }>('/billing/collections', {
         businessId: b, branchId: br, orderBillId: bill.id, operationKey: key, paymentMethod: method,
         financialAccountId: account.id, cashShiftId: cash ? openShift?.id : null, customerId: null, amount: amt,
         tip: tipN, amountReceived: cash && received ? rec : due, changeAmount: cash && received ? Math.max(change, 0) : 0,
@@ -270,7 +281,7 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
         concept: `Venta pedido #${order.number} (${methodLabel[method]})`,
       })
       attempt.current = null
-      toast.success(`Cobro de ${soles(amt)} registrado`)
+      toast.success(`Cobro de ${soles(done.payment.amount)} registrado`)
       setReference('')
       setReceived('')
       setTip('')
@@ -281,9 +292,13 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
         qc.invalidateQueries({ queryKey: ['movements'] }),
         qc.invalidateQueries({ queryKey: ['payments'] }),
       ])
+      // En un pago parcial el formulario queda listo con el saldo: una pausa evita cobrarlo con un toque de más.
+      await new Promise((r) => setTimeout(r, 800))
     } catch (e) {
       toast.error(errorMessage(e))
+      for (const key of ['bill-of', 'apps', 'order', 'order-items']) qc.invalidateQueries({ queryKey: [key] })
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
@@ -311,17 +326,17 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
         </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
           <Field label="Importe a cobrar (S/)" hint={remaining > 0 ? `Saldo: ${soles(remaining)}. Puedes dividir el pago.` : undefined}>
-            {(id) => <Input id={id} type="number" step="0.10" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} className="num text-lg font-bold" />}
+            {(id) => <Input id={id} type="number" step="0.01" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} className="num text-lg font-bold" />}
           </Field>
           {cash ? (
             <Field label="Recibido (S/)" hint={received ? (change >= 0 ? `Vuelto: ${soles(change)}` : 'Falta efectivo') : 'Para calcular el vuelto'}>
-              {(id) => <Input id={id} type="number" step="0.10" min={0} value={received} onChange={(e) => setReceived(e.target.value)} className="num" />}
+              {(id) => <Input id={id} type="number" step="0.01" min={0} value={received} onChange={(e) => setReceived(e.target.value)} className="num" />}
             </Field>
           ) : (
             <Field label="N.° de operación">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Opcional" />}</Field>
           )}
           <Field label="Propina (S/)" hint="Se registra aparte de la venta">
-            {(id) => <Input id={id} type="number" step="0.50" min={0} value={tip} onChange={(e) => setTip(e.target.value)} className="num" />}
+            {(id) => <Input id={id} type="number" step="0.01" min={0} value={tip} onChange={(e) => setTip(e.target.value)} className="num" />}
           </Field>
         </div>
         {cash && received && change > 0 && (
@@ -389,6 +404,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   }
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
+  const sending = useRef(false)
   const [closing, setClosing] = useState(false)
 
   function clearBuyer() {
@@ -458,6 +474,8 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
   }
 
   async function emit() {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     try {
       let r = existing.data
@@ -498,6 +516,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
       toast.error(errorMessage(e))
       existing.refetch()
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }

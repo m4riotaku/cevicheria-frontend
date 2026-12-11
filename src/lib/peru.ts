@@ -15,6 +15,13 @@ export function isValidDni(value: string) {
   return /^\d{8}$/.test(value.trim())
 }
 
+/** Teléfono opcional: solo números, con espacios, guiones o +51; de 6 a 15 dígitos. */
+export function isValidPhone(value: string) {
+  const digits = value.replace(/\D/g, '').length
+  return !value.trim() || (/^[0-9+() .-]+$/.test(value.trim()) && digits >= 6 && digits <= 15)
+}
+export const PHONE_ERROR = 'Escribe solo números, entre 6 y 15 dígitos.'
+
 /** Carné de extranjería o pasaporte: 6 a 12 caracteres alfanuméricos. */
 export function isValidForeignId(value: string) {
   return /^[A-Za-z0-9]{6,12}$/.test(value.trim())
