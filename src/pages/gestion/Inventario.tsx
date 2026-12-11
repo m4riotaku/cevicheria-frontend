@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PackagePlus, Trash2 } from 'lucide-react'
+import { PackagePlus, Pencil, Tags, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction, useCategories } from '../../lib/queries'
 import { stockIn } from '../../lib/setup'
 import type { Ingredient, InventoryBalance, Supplier, Warehouse } from '../../lib/types'
-import { Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
+import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Select, Spinner, Table } from '../../components/ui'
 import { num, soles } from '../../lib/format'
 import { localDate } from '../../lib/dates'
 import { FilterBar, FilterSelect, matches, ResultCount, SearchInput } from '../../components/Filters'
+import { CategoriesDialog } from '../../components/Categories'
+import { DeleteButton } from '../../components/DeleteButton'
 
 export default function Inventario() {
   const { b, br } = useScope()
@@ -25,22 +27,27 @@ export default function Inventario() {
     return api.post('/ingredients',{business:{id:b},category:{id},name:name.trim(),code:'I'+crypto.randomUUID().slice(0,8),baseUnit:unit,active:true,perishable})
   }, {invalidate:[['ingredients'],['categories']],success:'Insumo creado. Registra su ingreso para poder usarlo.',onSuccess:() => {setAdding(false);setName('')}})
   const [waste, setWaste] = useState(false)
+  const [catsOpen, setCatsOpen] = useState(false)
+  const [edit, setEdit] = useState<Ingredient | null>(null)
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
-  const ingredients = useQuery({ queryKey: ['ingredients', b], queryFn: () => api.get<Ingredient[]>('/ingredients/active', { businessId: b }) })
+  const ingredients = useQuery({ queryKey: ['ingredients', b, 'all'], queryFn: () => api.get<Ingredient[]>('/ingredients', { businessId: b }) })
+  const info = new Map((ingredients.data ?? []).map((i) => [i.id, i]))
+  const isOff = (x: InventoryBalance) => info.get(x.ingredient.id)?.active === false
   // Un insumo recién creado todavía no tiene saldo: se muestra en cero para que no parezca perdido.
   const rows: InventoryBalance[] = balances.data
     ? [...balances.data, ...(ingredients.data ?? []).filter((i) => !balances.data.some((x) => x.ingredient.id === i.id))
         .map((i) => ({ id: -i.id, quantity: 0, averageCost: 0, minimumStock: 0, ingredient: i, warehouse: { id: 0, name: 'Sin ingresos aún' } }))]
     : []
   const duplicate = (ingredients.data ?? []).some((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase())
-  const list = rows.sort((x, y) => urgency(x) - urgency(y) || x.ingredient.name.localeCompare(y.ingredient.name, 'es'))
+  const all = rows.sort((x, y) => urgency(x) - urgency(y) || x.ingredient.name.localeCompare(y.ingredient.name, 'es'))
+  const list = all.filter((x) => !isOff(x))
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
   const maxQty = Math.max(1, ...list.map((x) => Number(x.quantity)))
-  const value = list.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
+  const value = all.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
   const [q, setQ] = useState('')
-  const [level, setLevel] = useState<'todos' | Level>('todos')
-  const shown = list.filter(
-    (x) => (level === 'todos' || stockLevel(Number(x.quantity), Number(x.minimumStock), maxQty) === level) && matches(q, x.ingredient.name, x.ingredient.code, x.warehouse.name),
+  const [level, setLevel] = useState<'todos' | Level | 'off'>('todos')
+  const shown = (level === 'off' ? all.filter(isOff) : list).filter(
+    (x) => (level === 'todos' || level === 'off' || stockLevel(Number(x.quantity), Number(x.minimumStock), maxQty) === level) && matches(q, x.ingredient.name, x.ingredient.code, x.warehouse.name),
   )
 
   return (
@@ -50,6 +57,7 @@ export default function Inventario() {
         description={`Existencias por almacén valorizadas a costo promedio: ${soles(value)}. Las ventas descuentan stock al enviar la comanda.`}
         actions={
           <>
+            <Button variant="secondary" icon={<Tags className="size-4" />} onClick={() => setCatsOpen(true)}>Categorías</Button>
             <Button variant="secondary" onClick={() => setAdding(true)}>Nuevo insumo</Button>
             <Button variant="secondary" icon={<Trash2 className="size-4" />} onClick={() => setWaste(true)}>Registrar merma</Button>
             <Button icon={<PackagePlus className="size-4" />} onClick={() => setOpen(true)}>Registrar ingreso</Button>
@@ -62,7 +70,7 @@ export default function Inventario() {
           {low.length > 5 ? '…' : ''}
         </div>
       )}
-      {list.length > 0 && (
+      {all.length > 0 && (
         <FilterBar>
           <SearchInput value={q} onChange={setQ} placeholder="Buscar insumo (pescado, limón, Inca Kola…)" />
           <FilterSelect label="Nivel de stock" value={level} onChange={setLevel} options={[
@@ -70,8 +78,9 @@ export default function Inventario() {
             { value: 'red', label: 'Bajo el mínimo o agotado' },
             { value: 'yellow', label: 'Por reponer' },
             { value: 'green', label: 'Suficiente' },
+            { value: 'off', label: 'Desactivados' },
           ]} />
-          <ResultCount shown={shown.length} total={list.length} noun="insumos" />
+          <ResultCount shown={shown.length} total={level === 'off' ? all.length - list.length : list.length} noun="insumos" />
         </FilterBar>
       )}
       <Panel bodyClass="p-0">
@@ -81,7 +90,7 @@ export default function Inventario() {
           <div className="p-5">
             <ErrorNote error={balances.error} />
           </div>
-        ) : !list.length ? (
+        ) : !all.length ? (
           <Empty title="Sin insumos">Crea tus insumos y registra su ingreso para que los platos se puedan vender.</Empty>
         ) : !shown.length ? (
           <Empty title="Ningún insumo coincide">Prueba con otro nombre o nivel de stock.</Empty>
@@ -91,7 +100,10 @@ export default function Inventario() {
               const q = Number(x.quantity)
               return (
                 <tr key={x.id}>
-                  <td className="font-semibold">{x.ingredient.name}</td>
+                  <td>
+                    <p className="font-semibold">{x.ingredient.name} {isOff(x) && <Badge className="ml-1">Desactivado</Badge>}</p>
+                    <Button size="sm" variant="secondary" className="mt-1.5" icon={<Pencil className="size-3.5" />} aria-label={`Editar ${x.ingredient.name}`} onClick={() => setEdit(info.get(x.ingredient.id) ?? null)}>Editar</Button>
+                  </td>
                   <td className="text-ink-2">{x.warehouse.name}</td>
                   <td className="num font-semibold">
                     {num(q)} {unitLabel(x.ingredient.baseUnit)}
@@ -115,8 +127,56 @@ export default function Inventario() {
         <Button disabled={!name.trim() || duplicate || cats.isLoading} loading={create.isPending} onClick={() => create.mutate(undefined)}>Crear insumo</Button>
       </div></Dialog>
       <StockDialog open={open} onClose={() => setOpen(false)} />
-      <WasteDialog open={waste} onClose={() => setWaste(false)} balances={list} />
+      <WasteDialog open={waste} onClose={() => setWaste(false)} balances={all} />
+      <CategoriesDialog type="INSUMO" open={catsOpen} onClose={() => setCatsOpen(false)} />
+      {edit && <EditIngredient key={edit.id} x={edit} onClose={() => setEdit(null)} />}
     </>
+  )
+}
+
+const refreshSupplies = [['ingredients'], ['balances'], ['menu'], ['recipe']]
+
+function EditIngredient({ x, onClose }: { x: Ingredient; onClose: () => void }) {
+  const { b } = useScope()
+  const cats = useCategories()
+  const [f, setF] = useState({ name: x.name, baseUnit: x.baseUnit, categoryId: x.category?.id ?? 0, perishable: x.perishable, active: x.active })
+  const save = useAction(
+    () => api.put(`/ingredients/${x.id}`, { name: f.name.trim(), baseUnit: f.baseUnit, perishable: f.perishable, active: f.active, ...(f.categoryId ? { category: { id: f.categoryId } } : {}) }, { businessId: b }),
+    { invalidate: refreshSupplies, success: 'Insumo actualizado', onSuccess: onClose },
+  )
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Editar insumo"
+      width="max-w-xl"
+      footer={
+        <>
+          <span className="mr-auto">
+            <DeleteButton what={x.name} run={() => api.del(`/ingredients/${x.id}`, { businessId: b })} invalidate={refreshSupplies} onDone={onClose} />
+          </span>
+          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!f.name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar</Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Nombre" className="sm:col-span-2">{(id) => <Input id={id} maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
+        <Field label="Unidad base" hint="No cambia si ya tiene ingresos o recetas.">
+          {(id) => <Select id={id} value={f.baseUnit} onChange={(e) => setF({ ...f, baseUnit: e.target.value })}>{['KG', 'L', 'UND'].map((u) => <option key={u}>{u}</option>)}</Select>}
+        </Field>
+        <Field label="Categoría">
+          {(id) => (
+            <Select id={id} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: Number(e.target.value) })}>
+              {!x.category && <option value={0}>Sin categoría</option>}
+              {cats.data?.filter((c) => c.type === 'INSUMO' && (c.active || c.id === x.category?.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          )}
+        </Field>
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.perishable} onChange={(e) => setF({ ...f, perishable: e.target.checked })} />Perecible</label>
+        <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Activo: se puede usar</label>
+      </div>
+    </Dialog>
   )
 }
 

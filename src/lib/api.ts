@@ -60,17 +60,18 @@ const FALLBACK: Record<number, string> = {
   500: 'El servidor tuvo un problema. Intenta de nuevo.',
 }
 
-async function request<T>(method: string, path: string, opts: { query?: Query; body?: unknown } = {}): Promise<T> {
+async function request<T>(method: string, path: string, opts: { query?: Query; body?: unknown; file?: Blob } = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(buildUrl(path, opts.query), {
       method,
       headers: {
         Accept: 'application/json',
+        ...(opts.file ? { 'Content-Type': opts.file.type || 'application/octet-stream' } : {}),
         ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.file ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     })
   } catch {
     throw new ApiError(0, 'No hay conexión con el servidor. Revisa tu internet o la URL de la API.')
@@ -98,7 +99,11 @@ export const api = {
   post: <T>(path: string, body?: unknown, query?: Query) => request<T>('POST', path, { body: body ?? {}, query }),
   put: <T>(path: string, body?: unknown, query?: Query) => request<T>('PUT', path, { body, query }),
   del: <T = void>(path: string, query?: Query, body?: unknown) => request<T>('DELETE', path, { query, body }),
+  upload: <T>(path: string, file: Blob, query?: Query) => request<T>('POST', path, { file, query }),
 }
+
+/** Dirección completa de un recurso de la API, por ejemplo una foto. */
+export const apiUrl = (path: string) => buildUrl(path)
 
 export function errorMessage(e: unknown) {
   if (e instanceof ApiError) return e.message

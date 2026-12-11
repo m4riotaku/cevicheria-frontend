@@ -3,8 +3,9 @@ import { Plus } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction, useAreas, useTables } from '../../lib/queries'
-import type { DiningTable } from '../../lib/types'
+import type { DiningTable, PrepArea } from '../../lib/types'
 import { Badge, Button, Dialog, Empty, Field, Input, PageHeader, Panel, Spinner, Table } from '../../components/ui'
+import { DeleteButton } from '../../components/DeleteButton'
 
 export default function Mesas() {
   const { b, br } = useScope()
@@ -17,7 +18,6 @@ export default function Mesas() {
     success: 'Área creada',
     onSuccess: () => setAreaName(''),
   })
-  const toggleArea = useAction((id: number) => api.del(`/orders-catalog/areas/${id}`, { businessId: b, branchId: br }), { invalidate: [['areas']], success: 'Área desactivada' })
   const toggleTable = useAction(
     (t: DiningTable) => api.put(`/orders-catalog/tables/${t.id}`, { businessId: b, branchId: br, number: t.number, zone: t.zone, capacity: t.capacity, status: t.status === 'INACTIVA' ? 'DISPONIBLE' : 'INACTIVA' }),
     { invalidate: [['tables']], success: 'Mesa actualizada' },
@@ -72,16 +72,7 @@ export default function Mesas() {
           </form>
           <ul className="divide-y divide-line-2">
             {(areas.data ?? []).map((a) => (
-              <li key={a.id} className="flex items-center justify-between py-2.5">
-                <span className="font-semibold">{a.name}</span>
-                {a.active ? (
-                  <Button size="sm" variant="ghost" onClick={() => toggleArea.mutate(a.id)}>
-                    Desactivar
-                  </Button>
-                ) : (
-                  <Badge>Inactiva</Badge>
-                )}
-              </li>
+              <AreaRow key={a.id} a={a} />
             ))}
             {!(areas.data ?? []).length && <li className="py-4 text-sm text-ink-3">Sin áreas. La cocina necesita al menos una.</li>}
           </ul>
@@ -89,6 +80,35 @@ export default function Mesas() {
       </div>
       <TableDialog table={edit} onClose={() => setEdit(null)} />
     </>
+  )
+}
+
+const refreshAreas = [['areas'], ['menu']]
+
+function AreaRow({ a }: { a: PrepArea }) {
+  const { b, br } = useScope()
+  const [name, setName] = useState(a.name)
+  // En el servidor, guardar un área también la activa.
+  const save = useAction((next: string) => api.put(`/orders-catalog/areas/${a.id}`, { businessId: b, branchId: br, name: next, printerDestination: a.printerDestination }), {
+    invalidate: refreshAreas, success: a.active ? 'Área actualizada' : 'Área activada',
+  })
+  const off = useAction(() => api.del(`/orders-catalog/areas/${a.id}`, { businessId: b, branchId: br }), { invalidate: refreshAreas, success: 'Área desactivada' })
+  const dirty = !!name.trim() && name.trim() !== a.name
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-2">
+      {a.active ? (
+        <form className="flex w-full gap-2 sm:w-auto sm:flex-1" onSubmit={(e) => { e.preventDefault(); if (dirty) save.mutate(name.trim()) }}>
+          <Input className="h-9" aria-label={`Nombre del área ${a.name}`} value={name} onChange={(e) => setName(e.target.value)} />
+          {dirty && <Button size="sm" type="submit" loading={save.isPending}>Guardar</Button>}
+        </form>
+      ) : (
+        <span className="flex w-full items-center sm:w-auto sm:flex-1 gap-2 font-semibold text-ink-3">{a.name} <Badge>Inactiva</Badge></span>
+      )}
+      <Button size="sm" variant="ghost" disabled={save.isPending || off.isPending} onClick={() => (a.active ? off.mutate(undefined) : save.mutate(a.name))}>
+        {a.active ? 'Desactivar' : 'Activar'}
+      </Button>
+      <DeleteButton what={a.name} run={() => api.del(`/orders-catalog/areas/${a.id}/permanent`, { businessId: b, branchId: br })} invalidate={refreshAreas} />
+    </li>
   )
 }
 
