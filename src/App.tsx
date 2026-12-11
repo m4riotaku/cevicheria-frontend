@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './lib/api'
-import { lazy, type ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession, type Permission } from './lib/session'
 import { Spinner } from './components/ui'
@@ -10,8 +10,8 @@ import Login from './pages/Login'
 import SelectScope from './pages/SelectScope'
 import { Privacidad, Terminos } from './pages/Legal'
 import ConsentGate from './components/Consent'
-import Plataforma from './pages/Plataforma'
 
+const Plataforma = lazy(() => import('./pages/Plataforma'))
 const Resumen = lazy(() => import('./pages/Resumen'))
 const Salon = lazy(() => import('./pages/Salon'))
 const Pedidos = lazy(() => import('./pages/Pedidos'))
@@ -45,6 +45,14 @@ function Home() {
 }
 
 export default function App() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Screens />
+    </Suspense>
+  )
+}
+
+function Screens() {
   const s = useSession()
   const consent = useQuery({ queryKey: ['consent', s.user?.id], queryFn: () => api.get<boolean>('/auth/consent'), enabled: !!s.user })
   const loc = useLocation()

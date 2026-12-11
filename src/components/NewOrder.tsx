@@ -8,6 +8,7 @@ import { useAction, useEmployees, useMyEmployeeId, useOrders } from '../lib/quer
 import type { DiningTable, Order, SalesChannel } from '../lib/types'
 import { Button, Dialog, Field, Input, Segmented, Select, Textarea } from './ui'
 import { channelLabel } from '../lib/format'
+import { isValidPhone, PHONE_ERROR } from '../lib/peru'
 
 export function nextOrderNumber(orders: Order[] | undefined) {
   const max = (orders ?? []).reduce((m, o) => Math.max(m, Number.parseInt(o.number.replace(/\D/g, ''), 10) || 0), 0)
@@ -79,6 +80,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
   )
 
   const valid =
+    isValidPhone(phone) &&
     (channel !== 'MESA' || (!!table && Number(guests) > 0 && Number(guests) <= table.capacity)) &&
     (channel !== 'DELIVERY' || (address.trim() && phone.trim())) &&
     (channel !== 'LLEVAR' || contact.trim())
@@ -128,7 +130,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
         {channel !== 'MESA' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={channel === 'LLEVAR' ? 'Quién recoge' : 'Cliente'}>{(id) => <Input id={id} maxLength={150} value={contact} onChange={(e) => { setContact(e.target.value); setCustomerId(null) }} />}</Field>
-            <Field label="Teléfono">{(id) => <Input id={id} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+            <Field label="Teléfono" error={isValidPhone(phone) ? undefined : PHONE_ERROR}>{(id) => <Input id={id} inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
             {channel === 'DELIVERY' && (
               <Field label="Dirección de entrega" className="sm:col-span-2">
                 {(id) => <Input id={id} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Jr. Shapaja 120, Tarapoto" />}

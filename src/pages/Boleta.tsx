@@ -90,6 +90,10 @@ export default function Boleta() {
             </div>
           )}
           <div className="flex justify-between gap-3">
+            <dt className="text-ink-3">Fecha de emisión</dt>
+            <dd className="num text-right">{issuedAt(r.recordDate)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
             <dt className="text-ink-3">Moneda</dt>
             <dd>Soles (PEN)</dd>
           </div>
@@ -144,6 +148,11 @@ export default function Boleta() {
       </motion.article>
     </div>
   )
+}
+
+function issuedAt(iso?: string | null) {
+  const d = new Date(iso ?? '')
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 function Line({ label, value }: { label: string; value: string }) {

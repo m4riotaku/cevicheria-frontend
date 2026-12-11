@@ -113,3 +113,9 @@ Pero la API todavía lo permite, así que la protección real tiene que estar en
 4. **Fechas en las vistas** (`createdAt` en pedidos, pagos, cuentas y comprobantes) para los reportes por período y
    para la fecha de emisión en la boleta.
 5. **`GET /businesses`** debería devolver solo los negocios del usuario (salvo SUPERADMIN).
+
+## Cabeceras de seguridad y compresión (Apache)
+
+`deploy/seguridad.htaccess` se agrega **al final** del `.htaccess` que ya existe en `public_html`, sin reemplazarlo: contiene las cabeceras
+de seguridad, la compresión y el bloqueo de archivos ocultos. Si se carga un recurso desde otro dominio (por ejemplo, un
+mapa o una fuente), hay que permitirlo en `Content-Security-Policy`.
