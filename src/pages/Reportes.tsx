@@ -156,8 +156,8 @@ export default function Reportes() {
     const rows = [
       ['Reporte de ventas', business.name, branch.name, hasDates ? rangeLabel(range) : 'Todo el historial', new Date().toLocaleString('es-PE')],
       [],
-      ['Fecha', 'Comprobante', 'Cliente', 'Documento', 'Estado', 'Subtotal', 'IGV', 'Total'],
-      ...issued.map((r) => [formatDateTime(r.recordDate), receiptCode(r, series.data), r.customerName ?? '', r.customerDocumentNumber ?? '', r.status, r.subtotal, r.tax, r.total]),
+      ['Fecha', 'Comprobante', 'Cliente', 'Documento', 'Estado', 'Sin IGV', 'IGV', 'Total'],
+      ...issued.map((r) => [formatDateTime(r.recordDate), receiptCode(r, series.data), r.customerName ?? '', r.customerDocumentNumber ?? '', r.status, (Number(r.total) - Number(r.tax)).toFixed(2), r.tax, r.total]),
       [],
       ['Día', 'Ventas', 'Comprobantes'],
       ...byDay.map((d) => [d.title, d.value, d.hint ?? '']),
@@ -242,13 +242,13 @@ export default function Reportes() {
               {!issued.length ? (
                 <p className="p-6 text-center text-sm text-ink-3">Sin comprobantes emitidos.</p>
               ) : (
-                <Table compact head={hasDates ? ['Fecha', 'Número', 'Cliente', 'Total'] : ['Número', 'Subtotal', 'IGV', 'Total']}>
+                <Table compact head={hasDates ? ['Fecha', 'Número', 'Cliente', 'Total'] : ['Número', 'Sin IGV', 'IGV', 'Total']}>
                   {[...issued].sort((x, y) => y.id - x.id).slice(0, 15).map((r) => (
                     <tr key={r.id}>
                       {hasDates && <td className="num whitespace-nowrap text-ink-2">{formatDateTime(r.recordDate)}</td>}
                       <td className="num font-semibold">{receiptCode(r, series.data)}</td>
                       {hasDates && <td className="max-w-40 truncate">{r.customerName ?? '—'}</td>}
-                      {!hasDates && <td className="num">{soles(r.subtotal)}</td>}
+                      {!hasDates && <td className="num">{soles(Number(r.total) - Number(r.tax))}</td>}
                       {!hasDates && <td className="num">{soles(r.tax)}</td>}
                       <td className="num font-semibold">{soles(r.total)}</td>
                     </tr>

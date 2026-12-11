@@ -4,7 +4,7 @@ import { SearchInput } from './Filters'
 import { useNavigate } from 'react-router-dom'
 import { api, opKey } from '../lib/api'
 import { useScope } from '../lib/session'
-import { useAction, useEmployees, useOrders } from '../lib/queries'
+import { useAction, useEmployees, useMyEmployeeId, useOrders } from '../lib/queries'
 import type { DiningTable, Order, SalesChannel } from '../lib/types'
 import { Button, Dialog, Field, Input, Segmented, Select, Textarea } from './ui'
 import { channelLabel } from '../lib/format'
@@ -25,7 +25,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
   const employees = useEmployees()
   const [channel, setChannel] = useState<SalesChannel>(table ? 'MESA' : initial)
   const [guests, setGuests] = useState('2')
-  const [waiter, setWaiter] = useState('')
+  const [chosenWaiter, setWaiter] = useState('')
   const [contact, setContact] = useState('')
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
@@ -41,16 +41,15 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
       setAddress('')
       setNotes('')
       setCustomerId(null)
+      setWaiter('')
     }
   }, [open, table, initial])
 
   const activeEmployees = useMemo(() => (employees.data ?? []).filter((e) => e.active !== false), [employees.data])
-  useEffect(() => {
-    if (!waiter && activeEmployees.length) {
-      const resp = activeEmployees.find((e) => e.id === branch.responsibleEmployeeId)
-      setWaiter(String((resp ?? activeEmployees[0]).id))
-    }
-  }, [activeEmployees, branch.responsibleEmployeeId, waiter])
+  // El pedido se propone a nombre de quien inició sesión.
+  const myId = useMyEmployeeId()
+  const suggested = [myId, branch.responsibleEmployeeId].map((id) => activeEmployees.find((e) => e.id === id)).find(Boolean) ?? activeEmployees[0]
+  const waiter = chosenWaiter || String(suggested?.id ?? '')
 
   const create = useAction(
     () =>

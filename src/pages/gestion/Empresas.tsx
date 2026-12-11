@@ -1,15 +1,23 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Check, Wand2, X } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useScope, useSession } from '../../lib/session'
 import { prepareBranch } from '../../lib/setup'
+import { useMyEmployeeId } from '../../lib/queries'
+import { isValidDni } from '../../lib/peru'
+import BranchDialog from '../../components/BranchDialog'
+import { BusinessTax } from '../../components/SalesTax'
 import type { Branch } from '../../lib/types'
-import { Badge, Button, Dialog, PageHeader, Panel, Spinner, Table } from '../../components/ui'
+import { Badge, Button, Dialog, Field, Input, PageHeader, Panel, Spinner, Table } from '../../components/ui'
 
 export default function Empresas() {
   const { b, br, business, branch } = useScope()
-  const [preparing, setPreparing] = useState(false)
+  const s = useSession()
+  const [params, setParams] = useSearchParams()
+  const [preparing, setPreparing] = useState(params.has('preparar'))
+  const [edit, setEdit] = useState<Branch | null>(null)
   const branches = useQuery({ queryKey: ['my-branches', b], queryFn: () => api.get<Branch[]>('/branches', { businessId: b }) })
 
   return (
@@ -31,11 +39,14 @@ export default function Empresas() {
           <Item label="Local actual" value={`${branch.name}${branch.district ? ` · ${branch.district}` : ''}`} />
         </dl>
       </Panel>
+      <Panel title="IGV de tus ventas" className="mb-6">
+        <BusinessTax businessId={b} />
+      </Panel>
       <Panel title="Locales" bodyClass="p-0">
         {branches.isLoading ? (
           <Spinner />
         ) : (
-          <Table head={['Local', 'Dirección', 'Canales', 'Estado']}>
+          <Table head={['Local', 'Dirección', 'Canales', 'Estado', '']}>
             {(branches.data ?? []).map((x) => (
               <tr key={x.id} className={x.id === br ? 'bg-cobalt-50/60' : ''}>
                 <td className="font-semibold">
@@ -48,12 +59,16 @@ export default function Empresas() {
                 <td>
                   <Badge tone={x.active ? 'cian' : 'neutral'}>{x.active ? 'Activo' : 'Inactivo'}</Badge>
                 </td>
+                <td className="text-right">
+                  <Button size="sm" variant="ghost" onClick={() => setEdit(x)}>Editar</Button>
+                </td>
               </tr>
             ))}
           </Table>
         )}
       </Panel>
-      <PrepareDialog open={preparing} onClose={() => setPreparing(false)} b={b} br={br} />
+      <BranchDialog businessId={b} branch={edit} onClose={() => setEdit(null)} onSaved={(x) => x.id === br && s.setScope({ business, branch: x })} />
+      <PrepareDialog open={preparing} onClose={() => { setPreparing(false); setParams({}, { replace: true }) }} b={b} br={br} />
     </>
   )
 }
@@ -69,14 +84,19 @@ function Item({ label, value }: { label: string; value: string }) {
 
 function PrepareDialog({ open, onClose, b, br }: { open: boolean; onClose: () => void; b: number; br: number }) {
   const { user } = useSession()
+  const qc = useQueryClient()
+  const linked = useMyEmployeeId() !== null
+  const [p, setP] = useState({ firstNames: '', lastNames: '', dni: '' })
+  const ready = linked || (!!p.firstNames.trim() && !!p.lastNames.trim() && isValidDni(p.dni))
   const [log, setLog] = useState<{ step: string; ok: boolean; detail?: string }[]>([])
   const [busy, setBusy] = useState(false)
   async function run() {
     if (!user) return
     setBusy(true)
     setLog([])
-    await prepareBranch(b, br, user, (step, ok, detail) => setLog((l) => [...l, { step, ok, detail }]))
+    await prepareBranch(b, br, user, linked ? null : p, (step, ok, detail) => setLog((l) => [...l, { step, ok, detail }]))
     setBusy(false)
+    qc.invalidateQueries()
   }
   return (
     <Dialog
@@ -89,7 +109,7 @@ function PrepareDialog({ open, onClose, b, br }: { open: boolean; onClose: () =>
         ) : (
           <>
             <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
-            <Button onClick={run} loading={busy}>Preparar</Button>
+            <Button onClick={run} loading={busy} disabled={!ready}>Preparar</Button>
           </>
         )
       }
@@ -108,9 +128,19 @@ function PrepareDialog({ open, onClose, b, br }: { open: boolean; onClose: () =>
           {busy && <li className="text-ink-3">Trabajando…</li>}
         </ul>
       ) : (
-        <p className="text-sm text-ink-2">
-          Te vincula como responsable y crea lo que falte: almacén, áreas, 8 mesas, cuentas de efectivo, Yape y POS, Caja 1 y series B001 y F001. Si algo ya existe, se marca con error y se continúa.
-        </p>
+        <div className="space-y-4">
+          <p className="text-sm text-ink-2">
+            Crea lo que falte: almacén, áreas de cocina, 8 mesas, cuentas de efectivo, Yape y POS, Caja 1 y series de boletas y facturas. Lo que ya existe se respeta.
+          </p>
+          {!linked && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <p className="text-sm font-semibold sm:col-span-2">Tus datos, para que tus ventas y cobros queden a tu nombre</p>
+              <Field label="Nombres">{(id) => <Input id={id} value={p.firstNames} maxLength={100} onChange={(e) => setP({ ...p, firstNames: e.target.value })} />}</Field>
+              <Field label="Apellidos">{(id) => <Input id={id} value={p.lastNames} maxLength={100} onChange={(e) => setP({ ...p, lastNames: e.target.value })} />}</Field>
+              <Field label="DNI" error={p.dni && !isValidDni(p.dni) ? 'El DNI tiene 8 dígitos.' : undefined}>{(id) => <Input id={id} value={p.dni} inputMode="numeric" maxLength={8} onChange={(e) => setP({ ...p, dni: e.target.value.trim() })} />}</Field>
+            </div>
+          )}
+        </div>
       )}
     </Dialog>
   )

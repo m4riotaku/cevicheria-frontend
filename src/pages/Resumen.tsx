@@ -9,6 +9,7 @@ import { greeting, phraseOfDay, WaveRule } from '../components/Sea'
 import type { Order } from '../lib/types'
 import { Button, cx, OrderTag, Spinner } from '../components/ui'
 import { channelLabel, soles } from '../lib/format'
+import SetupGuide from '../components/SetupGuide'
 
 const RELAY: { title: string; status: Order['status'][]; tone: 'aji' | 'cian' | 'limon' | 'cobalt'; hint: string }[] = [
   { title: 'Por enviar', status: ['SOLICITADO', 'ABIERTO'], tone: 'aji', hint: 'Tomados, falta enviar a cocina' },
@@ -56,6 +57,8 @@ export default function Resumen() {
           Nuevo pedido
         </Button>
       </div>
+
+      <SetupGuide />
 
       {/* Franja de cifras: una sola banda, no tarjetas sueltas */}
       <section className="mb-8 grid grid-cols-2 overflow-hidden rounded-lg bg-abyss text-white xl:grid-cols-4">

@@ -110,7 +110,8 @@ export default function Personal() {
                   return matches(q, m.userName, m.email, emp && employeeName(emp), m.owner ? 'dueño' : '', ...roles)
                 })
                 .map((m) => {
-                const rs = (userRoles.data ?? []).filter((r) => r.userBusinessId === m.id && r.active)
+                const mine = (userRoles.data ?? []).filter((r) => r.userBusinessId === m.id)
+                const rs = mine.filter((r) => r.active)
                 return (
                   <tr key={m.id}>
                     <td>
@@ -120,12 +121,15 @@ export default function Personal() {
                     <td className="text-ink-2">{empName(m.employeeId)}</td>
                     <td className="space-x-1">
                       {m.owner && <Badge tone="cobalt">Dueño</Badge>}
-                      {rs.map((r) => (
-                        <Badge key={r.id} tone="limon">
-                          {r.roleName}
-                        </Badge>
-                      ))}
-                      {!m.owner && !rs.length && <span className="text-sm text-ink-3">Sin rol</span>}
+                      {!m.owner && m.active && rs.length < 2 ? (
+                        <RoleSelect member={m} assigned={mine} roles={roles.data ?? []} here={(employees.data ?? []).some((e) => e.id === m.employeeId)} />
+                      ) : (
+                        rs.map((r) => (
+                          <Badge key={r.id} tone="limon">
+                            {r.roleName}
+                          </Badge>
+                        ))
+                      )}
                     </td>
                     <td>
                       <Badge tone={m.active ? 'limon' : 'neutral'}>{m.active ? 'Activa' : 'Inactiva'}</Badge>
@@ -222,8 +226,34 @@ export default function Personal() {
         </Panel>
       </div>
       <EmployeeDialog open={empOpen} onClose={() => setEmpOpen(false)} />
-      <AccountDialog open={accOpen} onClose={() => setAccOpen(false)} employees={allEmployees.data ?? []} members={members.data ?? []} roles={roles.data ?? []} />
+      <AccountDialog open={accOpen} onClose={() => setAccOpen(false)} employees={allEmployees.data ?? []} local={employees.data ?? []} members={members.data ?? []} roles={roles.data ?? []} />
     </>
+  )
+}
+
+const assignHere = (b: number, br: number, employeeId: number) => api.post(`/businesses/${b}/branches/${br}/employee-assignments`, { employeeId, active: true })
+
+/** Da, cambia o quita el acceso de una persona a este local; lo que tenga en otros locales no cambia. */
+function RoleSelect({ member, assigned, roles, here }: { member: UserBusiness; assigned: UserRole[]; roles: SecurityRole[]; here: boolean }) {
+  const { b, br } = useScope()
+  const current = assigned.find((r) => r.active)
+  const url = `/businesses/${b}/branches/${br}/user-roles`
+  const act = useAction(
+    async (roleId: number) => {
+      if (roleId) {
+        if (member.employeeId && !here) await assignHere(b, br, member.employeeId)
+        const before = assigned.find((r) => r.roleId === roleId)
+        await (before ? api.put(`${url}/${before.id}`, { active: true }) : api.post(url, { userBusinessId: member.id, roleId, active: true }))
+      }
+      if (current) await api.del(`${url}/${current.id}`)
+    },
+    { invalidate: [['user-roles'], ['employees']], success: 'Acceso a este local actualizado' },
+  )
+  return (
+    <Select className="h-9 w-44" aria-label={`Rol de ${member.userName} en este local`} value={current?.roleId ?? 0} disabled={act.isPending} onChange={(e) => act.mutate(Number(e.target.value))}>
+      <option value={0}>Sin acceso aquí</option>
+      {roles.filter((r) => r.active || r.id === current?.roleId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+    </Select>
   )
 }
 
@@ -239,7 +269,7 @@ function EmployeeDialog({ open, onClose }: { open: boolean; onClose: () => void 
         firstNames: first.trim(), lastNames: last.trim(), documentType: 'DNI', documentNumber: dni, hireDate: localDate(),
         phone: phone.trim() || null, email: null, terminationDate: null, notes: null, active: true,
       })
-      await api.post(`/businesses/${b}/branches/${br}/employee-assignments`, { employeeId: e.id, active: true })
+      await assignHere(b, br, e.id)
     },
     { invalidate: [['employees'], ['all-employees']], success: 'Empleado registrado y asignado al local', onSuccess: () => { setFirst(''); setLast(''); setDni(''); setPhone(''); onClose() } },
   )
@@ -269,7 +299,7 @@ function EmployeeDialog({ open, onClose }: { open: boolean; onClose: () => void 
   )
 }
 
-function AccountDialog({ open, onClose, employees, members, roles }: { open: boolean; onClose: () => void; employees: Employee[]; members: UserBusiness[]; roles: SecurityRole[] }) {
+function AccountDialog({ open, onClose, employees, local, members, roles }: { open: boolean; onClose: () => void; employees: Employee[]; local: Employee[]; members: UserBusiness[]; roles: SecurityRole[] }) {
   const { b, br } = useScope()
   const [user, setUser] = useState('')
   const [email, setEmail] = useState('')
@@ -278,8 +308,11 @@ function AccountDialog({ open, onClose, employees, members, roles }: { open: boo
   const [role, setRole] = useState('')
   const free = employees.filter((e) => e.active !== false && !members.some((m) => m.employeeId === e.id))
   const act = useAction(
-    () => api.post(`/businesses/${b}/user-accounts`, { userName: user.trim(), email: email.trim(), newPassword: pass, employeeId: emp ? Number(emp) : null, branchId: role ? br : null, roleId: role ? Number(role) : null }),
-    { invalidate: [['members'], ['user-roles']], success: 'Cuenta creada. Ya puede iniciar sesión.', onSuccess: () => { setUser(''); setEmail(''); setPass(''); setEmp(''); setRole(''); onClose() } },
+    async () => {
+      if (emp && !local.some((e) => e.id === Number(emp))) await assignHere(b, br, Number(emp))
+      return api.post(`/businesses/${b}/user-accounts`, { userName: user.trim(), email: email.trim(), newPassword: pass, employeeId: emp ? Number(emp) : null, branchId: role ? br : null, roleId: role ? Number(role) : null })
+    },
+    { invalidate: [['members'], ['user-roles'], ['employees']], success: 'Cuenta creada. Ya puede iniciar sesión.', onSuccess: () => { setUser(''); setEmail(''); setPass(''); setEmp(''); setRole(''); onClose() } },
   )
   const passOk = [...pass].length >= 15
   return (

@@ -22,3 +22,8 @@ export function isValidForeignId(value: string) {
 
 /** SUNAT: una boleta que supera S/ 700 debe identificar al adquirente (nombre y documento). */
 export const BOLETA_ID_THRESHOLD = 700
+
+export const DEPARTMENTS = ['Amazonas', 'Áncash', 'Apurímac', 'Arequipa', 'Ayacucho', 'Cajamarca', 'Callao', 'Cusco', 'Huancavelica', 'Huánuco', 'Ica', 'Junín', 'La Libertad', 'Lambayeque', 'Lima', 'Loreto', 'Madre de Dios', 'Moquegua', 'Pasco', 'Piura', 'Puno', 'San Martín', 'Tacna', 'Tumbes', 'Ucayali']
+
+const plain = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+export const findDepartment = (x?: string | null) => DEPARTMENTS.find((d) => plain(d) === plain(x ?? '')) ?? ''
