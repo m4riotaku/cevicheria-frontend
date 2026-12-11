@@ -7,7 +7,7 @@ import { useScope } from '../lib/session'
 import { useSeries } from '../lib/queries'
 import type { CustomerSnapshot, Issuer, Receipt, ReceiptItem } from '../lib/types'
 import { Badge, Button, ErrorNote, Spinner } from '../components/ui'
-import { receiptStatusLabel, soles } from '../lib/format'
+import { finalFee, receiptStatusLabel, soles } from '../lib/format'
 import { receiptCode } from './Comprobantes'
 import Logo from '../components/Logo'
 import { WaveRule } from '../components/Sea'
@@ -37,6 +37,11 @@ export default function Boleta() {
   const s = series.data?.find((x) => x.id === r.receiptSeriesId)
   const isFactura = s?.type === 'FACTURA'
   const code = receiptCode(r, series.data)
+  const taxed = Number(r.tax) > 0
+  const fee = finalFee(r, items)
+  const rates = [...new Set(items.map((x) => Number(x.taxRate ?? 0)))]
+  // Los comprobantes emitidos antes no guardaron el tratamiento y se muestran tal como salieron.
+  const exempt = items.length > 0 && items.every((x) => x.taxTreatmentCode === '20')
 
   return (
     <div>
@@ -113,10 +118,13 @@ export default function Boleta() {
         </table>
 
         <dl className="mt-3 space-y-1 border-t border-dashed border-ink-3 pt-3 text-sm">
-          <Line label="Op. gravada / subtotal" value={soles(r.subtotal)} />
+          {!taxed && <Line label="Subtotal" value={soles(r.subtotal)} />}
           {Number(r.discount) > 0 && <Line label="Descuentos" value={`− ${soles(r.discount)}`} />}
-          <Line label="IGV" value={soles(r.tax)} />
-          {Number(r.deliveryFee) > 0 && <Line label="Envío" value={soles(r.deliveryFee)} />}
+          {fee > 0 && <Line label="Envío" value={soles(fee)} />}
+          {taxed && <Line label="Op. gravada" value={soles(Number(r.total) - Number(r.tax))} />}
+          {taxed && <Line label={rates.length === 1 ? `IGV (${Number((rates[0] * 100).toFixed(2))} %)` : 'IGV'} value={soles(r.tax)} />}
+          {exempt && <Line label="Op. exonerada" value={soles(r.total)} />}
+          {exempt && <Line label="IGV" value={soles(0)} />}
           <div className="flex items-baseline justify-between pt-2">
             <dt className="font-extrabold uppercase">Importe total</dt>
             <dd className="num font-display text-4xl font-black">{soles(r.total)}</dd>
@@ -124,6 +132,7 @@ export default function Boleta() {
         </dl>
 
         <footer className="mt-6 space-y-2 text-center text-xs text-ink-3">
+          {exempt && <p className="font-semibold text-ink-2">SERVICIOS PRESTADOS EN LA AMAZONÍA REGIÓN SELVA PARA SER CONSUMIDOS EN LA MISMA</p>}
           <Badge tone={r.status === 'BORRADOR' ? 'aji' : 'limon'} className="no-print">
             {receiptStatusLabel[r.status]}
           </Badge>

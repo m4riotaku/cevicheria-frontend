@@ -9,7 +9,7 @@ import { useScope, useSession } from '../lib/session'
 import { useAction, useDeliveries, useMenu, useOrder, useOrderItems, useTables, useZones } from '../lib/queries'
 import type { BranchProduct, OrderItem } from '../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, itemTone, orderTone, OrderTag, Select, Spinner, Textarea } from '../components/ui'
-import { channelLabel, itemStatusLabel, orderStatusLabel, soles } from '../lib/format'
+import { finalFee, channelLabel, itemStatusLabel, orderStatusLabel, soles } from '../lib/format'
 
 export default function PedidoDetalle() {
   const { id } = useParams()
@@ -49,6 +49,7 @@ export default function PedidoDetalle() {
   if (order.isError || !o) return <ErrorNote error={order.error} />
 
   const ready = live.filter((i) => i.status === 'LISTO')
+  const readyCount = ready.reduce((n, i) => n + Number(i.quantity), 0)
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
@@ -98,9 +99,10 @@ export default function PedidoDetalle() {
             </ul>
           )}
           <dl className="space-y-1.5 border-t border-dashed border-line px-5 py-4 text-sm">
-            <Row label="Subtotal" value={soles(o.subtotal)} />
+            <Row label="Subtotal" value={soles(Number(o.total) - finalFee(o, live) + Number(o.discount))} />
             {Number(o.discount) > 0 && <Row label="Descuento" value={`− ${soles(o.discount)}`} />}
-            {Number(o.deliveryFee) > 0 && <Row label="Envío" value={soles(o.deliveryFee)} />}
+            {finalFee(o, live) > 0 && <Row label="Envío" value={soles(finalFee(o, live))} />}
+            {Number(o.tax) > 0 && <Row label="IGV incluido" value={soles(o.tax)} />}
             <div className="flex items-baseline justify-between pt-2">
               <dt className="font-bold">Total</dt>
               <dd className="num font-display text-4xl font-black">{soles(o.total)}</dd>
@@ -115,7 +117,7 @@ export default function PedidoDetalle() {
             )}
             {o.salesChannel !== 'DELIVERY' && ready.length > 0 && s.can('PEDIDOS') && (
               <Button size="lg" variant="signal" className="w-full" icon={<Check className="size-4.5" />} loading={deliverAll.isPending} onClick={() => deliverAll.mutate(ready)}>
-                Entregar {ready.length} {ready.length === 1 ? 'plato listo' : 'platos listos'}
+                Entregar {readyCount} {readyCount === 1 ? 'plato listo' : 'platos listos'}
               </Button>
             )}
             {!editable && !['CERRADO', 'ANULADO'].includes(o.status) && s.can('COBRAR') && (

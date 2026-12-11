@@ -1,6 +1,12 @@
 const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 })
 const plain = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 })
 
+/** Envío que paga el cliente. Con IGV, el pedido guarda la base y el impuesto por separado. */
+export function finalFee(x: { tax: number | string; deliveryFee?: number | string; total: number | string }, items: { total: number | string }[]) {
+  if (!(Number(x.deliveryFee) > 0)) return 0
+  return Number(x.tax) > 0 ? Math.round((Number(x.total) - items.reduce((s, i) => s + Number(i.total), 0)) * 100) / 100 : Number(x.deliveryFee)
+}
+
 export const soles = (v: number | string | null | undefined) => money.format(Number(v ?? 0)).replace('PEN', 'S/')
 export const num = (v: number | string | null | undefined) => plain.format(Number(v ?? 0))
 

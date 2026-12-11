@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Lock, Unlock, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
-import { useAccounts, useAction, useEmployees, useOrders, useRegisters, useShifts, useTables } from '../lib/queries'
+import { useAccounts, useAction, useEmployees, useMyEmployeeId, useOrders, useRegisters, useShifts, useTables } from '../lib/queries'
 import type { Bill, CashMovement, Shift } from '../lib/types'
 import { Badge, Button, Dialog, Empty, ErrorNote, Field, Input, OrderTag, PageHeader, Panel, Select, Spinner, Table, Textarea } from '../components/ui'
 import { channelLabel, dateTime, orderStatusLabel, soles } from '../lib/format'
@@ -246,7 +246,8 @@ function OpenShift({ open, onClose }: { open: boolean; onClose: () => void }) {
   const regs = (registers.data ?? []).filter((r) => r.active)
   const emps = (employees.data ?? []).filter((e) => e.active !== false)
   const regId = reg || (regs[0] ? String(regs[0].id) : '')
-  const empId = emp || String(emps.find((e) => e.id === branch.responsibleEmployeeId)?.id ?? emps[0]?.id ?? '')
+  const myId = useMyEmployeeId()
+  const empId = emp || String(emps.find((e) => e.id === myId)?.id ?? emps.find((e) => e.id === branch.responsibleEmployeeId)?.id ?? emps[0]?.id ?? '')
   const act = useAction(
     () => api.post('/billing/shifts', { businessId: b, branchId: br, cashRegisterId: Number(regId), responsibleEmployeeId: empId ? Number(empId) : null, openingFund: Number(fund), notes: notes || null }),
     { invalidate: [['shifts']], success: 'Turno abierto', onSuccess: onClose },

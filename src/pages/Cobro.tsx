@@ -6,10 +6,10 @@ import { ArrowLeft, Banknote, Check, CreditCard, FileCheck2, Landmark } from 'lu
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage, opKey } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
-import { useAccounts, useEmployees, useOrder, useOrderItems, useRegisters, useSeries, useShifts, useTables } from '../lib/queries'
+import { useAccounts, useEmployees, useMyEmployeeId, useOrder, useOrderItems, useRegisters, useSeries, useShifts, useTables } from '../lib/queries'
 import type { Account, Bill, BillItem, Order, OrderItem, PaymentApplication, PaymentMethod, Receipt, ReceiptItem } from '../lib/types'
 import { Badge, Button, cx, ErrorNote, Field, Input, OrderTag, Panel, Segmented, Select, Spinner } from '../components/ui'
-import { channelLabel, methodLabel, orderStatusLabel, round2, soles } from '../lib/format'
+import { finalFee, channelLabel, methodLabel, orderStatusLabel, round2, soles } from '../lib/format'
 import { employeeName } from '../components/NewOrder'
 import { BOLETA_ID_THRESHOLD, isValidDni, isValidForeignId, isValidRuc } from '../lib/peru'
 
@@ -150,10 +150,16 @@ export default function Cobro() {
               ))}
             </ul>
             <dl className="space-y-1 border-t border-dashed border-line px-5 py-4 text-sm">
-              {Number(o.deliveryFee) > 0 && (
+              {finalFee(o, live) > 0 && (
                 <div className="flex justify-between text-ink-2">
                   <dt>Envío</dt>
-                  <dd className="num">{soles(o.deliveryFee)}</dd>
+                  <dd className="num">{soles(finalFee(o, live))}</dd>
+                </div>
+              )}
+              {Number(o.tax) > 0 && (
+                <div className="flex justify-between text-ink-2">
+                  <dt>IGV incluido</dt>
+                  <dd className="num">{soles(o.tax)}</dd>
                 </div>
               )}
               <div className="flex justify-between text-ink-2">
@@ -223,7 +229,8 @@ function PaymentForm({ bill, remaining, order }: { bill: Bill; remaining: number
   const register = registers.data?.find((r) => r.id === openShift?.cashRegisterId)
   const account = accountFor(method, accounts.data ?? [], register?.cashAccountId)
   const emps = (employees.data ?? []).filter((e) => e.active !== false)
-  const responsible = emp || String(openShift?.responsibleEmployeeId ?? branch.responsibleEmployeeId ?? emps[0]?.id ?? '')
+  const myId = useMyEmployeeId()
+  const responsible = emp || String(emps.find((e) => e.id === myId)?.id ?? openShift?.responsibleEmployeeId ?? branch.responsibleEmployeeId ?? emps[0]?.id ?? '')
   const amt = Number(amount)
   const tipN = tip ? Math.max(Number(tip), 0) : 0
   // Lo que el cliente entrega cubre el importe más la propina; el vuelto sale de ese total.

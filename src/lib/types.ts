@@ -85,7 +85,7 @@ export interface Receipt {
   deliveryFee?: Money; recordDate?: string | null
   customerName?: string | null; customerDocumentType?: string | null; customerDocumentNumber?: string | null
 }
-export interface ReceiptItem { id: number; salesReceiptId: number; description: string; unit: string | null; quantity: number; unitValue: Money | null; total: Money }
+export interface ReceiptItem { id: number; salesReceiptId: number; description: string; unit: string | null; quantity: number; unitValue: Money | null; total: Money; taxTreatmentCode?: string | null; taxRate?: number | null }
 export interface Issuer { salesReceiptId: number; legalName: string; ruc: string; address: string | null; ubigeoCode: string | null }
 export interface CustomerSnapshot { salesReceiptId: number; customerName: string; documentType: string | null; documentNumber: string | null; address: string | null }
 export interface Series { id: number; businessId: number; branchId: number; type: string; series: string; lastNumber: number | null; active: boolean }

@@ -23,10 +23,17 @@ export default function Inventario() {
   const create = useAction(async () => {
     const id = category || (cats.data ?? []).find(c => c.type === 'INSUMO' && c.active)?.id || (await api.post<{id:number}>('/categories',{business:{id:b},name:'Insumos',type:'INSUMO',active:true})).id
     return api.post('/ingredients',{business:{id:b},category:{id},name:name.trim(),code:'I'+crypto.randomUUID().slice(0,8),baseUnit:unit,active:true,perishable})
-  }, {invalidate:[['ingredients']],success:'Insumo creado',onSuccess:() => {setAdding(false);setName('')}})
+  }, {invalidate:[['ingredients'],['categories']],success:'Insumo creado. Registra su ingreso para poder usarlo.',onSuccess:() => {setAdding(false);setName('')}})
   const [waste, setWaste] = useState(false)
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
-  const list = [...(balances.data ?? [])].sort((x, y) => urgency(x) - urgency(y) || x.ingredient.name.localeCompare(y.ingredient.name, 'es'))
+  const ingredients = useQuery({ queryKey: ['ingredients', b], queryFn: () => api.get<Ingredient[]>('/ingredients/active', { businessId: b }) })
+  // Un insumo recién creado todavía no tiene saldo: se muestra en cero para que no parezca perdido.
+  const rows: InventoryBalance[] = balances.data
+    ? [...balances.data, ...(ingredients.data ?? []).filter((i) => !balances.data.some((x) => x.ingredient.id === i.id))
+        .map((i) => ({ id: -i.id, quantity: 0, averageCost: 0, minimumStock: 0, ingredient: i, warehouse: { id: 0, name: 'Sin ingresos aún' } }))]
+    : []
+  const duplicate = (ingredients.data ?? []).some((i) => i.name.trim().toLowerCase() === name.trim().toLowerCase())
+  const list = rows.sort((x, y) => urgency(x) - urgency(y) || x.ingredient.name.localeCompare(y.ingredient.name, 'es'))
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
   const maxQty = Math.max(1, ...list.map((x) => Number(x.quantity)))
   const value = list.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
@@ -75,7 +82,7 @@ export default function Inventario() {
             <ErrorNote error={balances.error} />
           </div>
         ) : !list.length ? (
-          <Empty title="Sin existencias registradas">Registra un ingreso para que los platos con receta se puedan vender.</Empty>
+          <Empty title="Sin insumos">Crea tus insumos y registra su ingreso para que los platos se puedan vender.</Empty>
         ) : !shown.length ? (
           <Empty title="Ningún insumo coincide">Prueba con otro nombre o nivel de stock.</Empty>
         ) : (
@@ -89,7 +96,7 @@ export default function Inventario() {
                   <td className="num font-semibold">
                     {num(q)} {unitLabel(x.ingredient.baseUnit)}
                   </td>
-                  <td className="num text-ink-2">{num(x.minimumStock)}</td>
+                  <td className="num text-ink-2">{x.id > 0 ? <MinimumCell key={x.minimumStock} x={x} /> : '—'}</td>
                   <td className="num">{soles(x.averageCost)}</td>
                   <td className="w-[280px]">
                     <StockBar qty={q} min={Number(x.minimumStock)} reference={maxQty} />
@@ -101,15 +108,29 @@ export default function Inventario() {
         )}
       </Panel>
       <Dialog open={adding} title="Nuevo insumo" onClose={() => setAdding(false)}><div className="space-y-4">
-        <Field label="Nombre">{id => <Input id={id} value={name} onChange={e => setName(e.target.value)}/>}</Field>
+        <Field label="Nombre" error={duplicate ? 'Ya tienes un insumo con ese nombre.' : undefined}>{id => <Input id={id} maxLength={150} value={name} onChange={e => setName(e.target.value)}/>}</Field>
         <Field label="Unidad base">{id => <Select id={id} value={unit} onChange={e => setUnit(e.target.value)}>{['KG','L','UND'].map(u => <option key={u}>{u}</option>)}</Select>}</Field>
         <Field label="Categoría">{id => <Select id={id} value={category} onChange={e => setCategory(e.target.value)}><option value="">Predeterminada</option>{cats.data?.filter(c => c.type === 'INSUMO' && c.active).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
         <label className="flex gap-2"><input type="checkbox" checked={perishable} onChange={e => setPerishable(e.target.checked)}/>Perecible</label>
-        <Button disabled={!name.trim() || cats.isLoading} loading={create.isPending} onClick={() => create.mutate(undefined)}>Crear insumo</Button>
+        <Button disabled={!name.trim() || duplicate || cats.isLoading} loading={create.isPending} onClick={() => create.mutate(undefined)}>Crear insumo</Button>
       </div></Dialog>
       <StockDialog open={open} onClose={() => setOpen(false)} />
       <WasteDialog open={waste} onClose={() => setWaste(false)} balances={list} />
     </>
+  )
+}
+
+/** Stock mínimo editable: desde ese nivel se avisa que hay que reponer. */
+function MinimumCell({ x }: { x: InventoryBalance }) {
+  const { b } = useScope()
+  const [v, setV] = useState(String(Number(x.minimumStock)))
+  const save = useAction(() => api.put(`/inventory-balances/${x.id}/minimum`, undefined, { businessId: b, value: v }), { invalidate: [['balances']], success: 'Mínimo actualizado' })
+  const dirty = v !== '' && Number(v) >= 0 && Number(v) !== Number(x.minimumStock)
+  return (
+    <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (dirty) save.mutate(undefined) }}>
+      <Input type="number" min={0} step="any" value={v} onChange={(e) => setV(e.target.value)} className="num h-9 w-20 px-2" aria-label={`Mínimo de ${x.ingredient.name}`} />
+      {dirty && <Button size="sm" type="submit" loading={save.isPending}>Guardar</Button>}
+    </form>
   )
 }
 
@@ -241,7 +262,8 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         </Field>
         <Field label="Almacén">
           {(id) => (
-            <Select id={id} value={whId} onChange={(e) => setWh(e.target.value)}>
+            <Select id={id} value={whId} disabled={warehouses.isSuccess && !whId} onChange={(e) => setWh(e.target.value)}>
+              {warehouses.isSuccess && !whId && <option value="">Falta: usa «Preparar este local» en Mi negocio</option>}
               {(warehouses.data ?? []).filter((w) => w.active).map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}

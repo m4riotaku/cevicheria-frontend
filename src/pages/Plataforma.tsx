@@ -11,6 +11,8 @@ import type { Branch, Business, CatalogEntry, UserBusiness } from '../lib/types'
 import { Badge, Button, cx, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Panel, Segmented, Select, Sheet, Spinner, Table } from '../components/ui'
 import CreateBusiness from '../components/CreateBusiness'
 import Logo from '../components/Logo'
+import BranchDialog, { branchBody } from '../components/BranchDialog'
+import { BusinessTax } from '../components/SalesTax'
 import { matches } from '../components/Filters'
 import { SeaBand } from '../components/Sea'
 
@@ -232,6 +234,7 @@ function BusinessSheet({ row, onClose }: { row: Row | null; onClose: () => void 
         <div className="space-y-8">
           <BusinessData key={`d${row.business.id}`} b={row.business} />
           <Branches key={`b${row.business.id}`} b={row.business} branches={row.branches} />
+          <Section title="IGV de sus ventas"><BusinessTax businessId={row.business.id} /></Section>
           <Owners key={`o${row.business.id}`} b={row.business} />
           <Billing key={`f${row.business.id}`} b={row.business} />
           <Lifecycle key={`l${row.business.id}`} b={row.business} />
@@ -278,18 +281,10 @@ function BusinessData({ b }: { b: Business }) {
   )
 }
 
-const branchBody = (x: Partial<Branch> & { name: string }) => ({
-  name: x.name, address: x.address || null, active: x.active ?? true, ubigeoCode: x.ubigeoCode ?? null, department: x.department || null,
-  province: x.province || null, district: x.district || null, phone: x.phone || null, timezone: x.timezone || 'America/Lima',
-  dineInEnabled: x.dineInEnabled ?? true, takeoutEnabled: x.takeoutEnabled ?? true, deliveryEnabled: x.deliveryEnabled ?? true,
-  reservationsEnabled: x.reservationsEnabled ?? false, publicMenuEnabled: x.publicMenuEnabled ?? false, menuSlug: x.menuSlug ?? null,
-  responsibleEmployeeId: x.responsibleEmployeeId ?? null,
-})
-
 function Branches({ b, branches }: { b: Business; branches: Branch[] }) {
   const [edit, setEdit] = useState<Branch | 'new' | null>(null)
   const toggle = useAction((x: Branch) => api.put(`/branches/${x.id}`, branchBody({ ...x, active: !x.active }), { businessId: b.id }), {
-    invalidate: [['platform-businesses']],
+    invalidate: [['platform-businesses'], ['sales-tax', b.id]],
     success: 'Local actualizado',
   })
   return (
@@ -317,49 +312,8 @@ function Branches({ b, branches }: { b: Business; branches: Branch[] }) {
       <Button className="mt-3" variant="secondary" size="sm" icon={<Plus className="size-4" />} onClick={() => setEdit('new')}>
         Agregar local
       </Button>
-      <BranchDialog b={b} branch={edit} onClose={() => setEdit(null)} />
+      <BranchDialog businessId={b.id} branch={edit} onClose={() => setEdit(null)} />
     </Section>
-  )
-}
-
-function BranchDialog({ b, branch, onClose }: { b: Business; branch: Branch | 'new' | null; onClose: () => void }) {
-  const x = branch && branch !== 'new' ? branch : null
-  const [f, setF] = useState({ name: '', address: '', district: '', province: '', department: '', phone: '' })
-  const [key, setKey] = useState<unknown>(null)
-  if (branch !== key) {
-    setKey(branch)
-    setF({ name: x?.name ?? '', address: x?.address ?? '', district: x?.district ?? '', province: x?.province ?? '', department: x?.department ?? '', phone: x?.phone ?? '' })
-  }
-  const save = useAction(
-    () => (x ? api.put(`/branches/${x.id}`, branchBody({ ...x, ...f }), { businessId: b.id }) : api.post('/branches', branchBody({ ...f, active: true }), { businessId: b.id })),
-    { invalidate: [['platform-businesses']], success: x ? 'Local actualizado' : 'Local creado', onSuccess: onClose },
-  )
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
-  return (
-    <Dialog
-      open={!!branch}
-      onClose={onClose}
-      title={x ? `Editar ${x.name}` : 'Nuevo local'}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={!f.name.trim()}>
-            Guardar
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Nombre" className="sm:col-span-2">{(id) => <Input id={id} value={f.name} onChange={set('name')} />}</Field>
-        <Field label="Dirección" className="sm:col-span-2">{(id) => <Input id={id} value={f.address} onChange={set('address')} />}</Field>
-        <Field label="Distrito">{(id) => <Input id={id} value={f.district} onChange={set('district')} />}</Field>
-        <Field label="Provincia">{(id) => <Input id={id} value={f.province} onChange={set('province')} />}</Field>
-        <Field label="Departamento">{(id) => <Input id={id} value={f.department} onChange={set('department')} />}</Field>
-        <Field label="Teléfono">{(id) => <Input id={id} value={f.phone} onChange={set('phone')} inputMode="tel" />}</Field>
-      </div>
-    </Dialog>
   )
 }
 

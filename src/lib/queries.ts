@@ -76,6 +76,18 @@ export function useEmployees() {
   })
 }
 
+/** Empleado vinculado a la cuenta que inició sesión (null si no tiene). */
+export function useMyEmployeeId() {
+  const { b } = useScope()
+  const q = useQuery({
+    queryKey: ['my-employee', b],
+    queryFn: async () => (await api.get<{ employeeId: number | null }>('/auth/employee', { businessId: b })).employeeId,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  return q.data ?? null
+}
+
 export function useBills(enabled = true) {
   const { b, br } = useScope()
   return useQuery({ queryKey: ['bills', b, br], queryFn: () => api.get<Bill[]>('/billing/bills', { businessId: b, branchId: br }), enabled, retry: false })
