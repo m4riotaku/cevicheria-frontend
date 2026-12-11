@@ -39,7 +39,7 @@ export default function Pedidos() {
       .filter((o) => !g || g.includes(o.status))
       .filter((o) => channel === 'todos' || o.salesChannel === channel)
       .filter((o) => !useRange || inRange(o.recordDate, range))
-      .filter((o) => matches(q, o.number, Number.parseInt(o.number, 10), o.salesChannel === 'MESA' ? `mesa ${tableOf(o.tableId) ?? ''}` : channelLabel[o.salesChannel], o.notes, Number(o.total).toFixed(2)))
+      .filter((o) => matches(q, o.number, Number.parseInt(o.number, 10), o.salesChannel === 'MESA' ? `mesa ${tableOf(o.tableId) ?? ''}` : channelLabel[o.salesChannel], o.contactName, o.contactPhone, o.notes, Number(o.total).toFixed(2)))
       .sort((a, b) => b.id - a.id)
   }, [orders.data, filter, channel, useRange, range, q, tables.data])
   const paged = usePaged(list, 50, `${filter}|${q}|${channel}|${JSON.stringify(range)}`)
@@ -72,7 +72,7 @@ export default function Pedidos() {
         ]}
       />
       <FilterBar>
-        <SearchInput value={q} onChange={setQ} placeholder="N.° de pedido, mesa, nota o monto" />
+        <SearchInput value={q} onChange={setQ} placeholder="N.° de pedido, mesa, cliente o monto" />
         <FilterSelect label="Canal" value={channel} onChange={setChannel} options={[
           { value: 'todos', label: 'Todos los canales' },
           { value: 'MESA', label: 'Mesa' },
@@ -104,6 +104,7 @@ export default function Pedidos() {
                 {hasDates && <td className="num whitespace-nowrap text-ink-2">{formatDateTime(o.recordDate)}</td>}
                 <td className="text-ink-2">
                   {o.salesChannel === 'MESA' ? `Mesa ${tableNo(o.tableId) ?? '—'}` : channelLabel[o.salesChannel]}
+                  {o.contactName && <span className="block max-w-[220px] truncate text-xs text-ink-3">{o.contactName}</span>}
                 </td>
                 <td>
                   <Badge tone={orderTone[o.status]} dot>

@@ -108,7 +108,7 @@ export default function Salon() {
                         </div>
                       ) : (
                         <span className="flex items-end justify-between text-sm font-semibold">
-                          {state === 'reserved' ? 'Reservada' : 'Libre'}
+                          {state === 'reserved' ? 'Reservada' : state === 'busy' ? 'Ocupada' : 'Libre'}
                           {state === 'free' && <WaveRule className="w-12 opacity-60 transition-opacity group-hover:opacity-100" />}
                         </span>
                       )}
@@ -149,7 +149,8 @@ function TakeAwayStrip({ orders }: { orders?: Order[] }) {
           <button key={o.id} onClick={() => nav(`/pedidos/${o.id}`)} className="press flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5 hover:border-cobalt">
             <OrderTag number={o.number} tone={o.salesChannel === 'DELIVERY' ? 'aji' : 'cian'} size="sm" />
             <span className="text-left text-sm">
-              <span className="block font-semibold">{o.salesChannel === 'DELIVERY' ? 'Delivery' : 'Para llevar'}</span>
+              <span className="block max-w-[180px] truncate font-semibold">{o.contactName || (o.salesChannel === 'DELIVERY' ? 'Delivery' : 'Para llevar')}</span>
+              {o.contactName && <span className="block text-xs text-ink-3">{o.salesChannel === 'DELIVERY' ? 'Delivery' : 'Para llevar'}</span>}
               <Badge tone="neutral">{orderStatusLabel[o.status]}</Badge>
             </span>
           </button>

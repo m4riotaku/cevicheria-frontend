@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { api, ApiError, getToken, setToken, setUnauthorizedHandler } from './api'
 import type { AuthUser, Branch, Business, LoginResponse } from './types'
 
@@ -91,7 +92,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [qc])
 
   useEffect(() => {
-    setUnauthorizedHandler(clear)
+    setUnauthorizedHandler(() => {
+      // Varias consultas pueden fallar a la vez: un solo aviso.
+      if (getToken()) toast.error('Tu sesión terminó o se abrió en otro equipo. Vuelve a entrar.', { id: 'sesion', duration: 8000 })
+      clear()
+    })
   }, [clear])
 
   useEffect(() => {

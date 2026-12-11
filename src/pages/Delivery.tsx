@@ -26,9 +26,11 @@ export default function DeliveryPage() {
   const [range, setRange] = useDateRange('hoy')
   const orderOf = (id: number) => orders.data?.find((x) => x.id === id)
   const visible = (deliveries.data ?? []).filter((d) => {
+    // Un pedido anulado ya no se despacha ni se cobra.
+    if (orderOf(d.orderId)?.status === 'ANULADO') return false
     // Los entregados se filtran por fecha de entrega; los pendientes y en ruta se ven siempre.
     if (d.status === 'ENTREGADO' && !inRange(d.deliveredAt ?? d.createdAt, range)) return false
-    return matches(q, orderOf(d.orderId)?.number, d.address, d.addressReference, d.driverName, deliveryStatusLabel[d.status])
+    return matches(q, orderOf(d.orderId)?.number, orderOf(d.orderId)?.contactName, d.address, d.addressReference, d.driverName, deliveryStatusLabel[d.status])
   })
 
   const pendingSchedule = (orders.data ?? []).filter(
@@ -61,7 +63,7 @@ export default function DeliveryPage() {
         </div>
       )}
       <FilterBar>
-        <SearchInput value={q} onChange={setQ} placeholder="N.° de pedido, dirección o repartidor" />
+        <SearchInput value={q} onChange={setQ} placeholder="N.° de pedido, cliente, dirección o repartidor" />
         <DateFilter value={range} onChange={setRange} presets={['hoy', 'ayer', '7d', '30d', 'todo', 'rango']} />
         <ResultCount shown={visible.length} total={(deliveries.data ?? []).length} noun="envíos" />
       </FilterBar>
@@ -138,7 +140,8 @@ function DeliveryCard({ d, o }: { d: Delivery; o?: Order }) {
         </button>
         <Badge tone={d.status === 'FALLIDO' ? 'chicha' : 'neutral'}>{deliveryStatusLabel[d.status]}</Badge>
       </div>
-      <p className="mt-2 text-sm font-semibold">{d.address}</p>
+      {o?.contactName && <p className="mt-2 text-sm text-ink-2">{o.contactName}{o.contactPhone ? ` · ${o.contactPhone}` : ''}</p>}
+      <p className={cx('text-sm font-semibold', !o?.contactName && 'mt-2')}>{d.address}</p>
       {d.addressReference && <p className="text-xs text-ink-3">{d.addressReference}</p>}
       <p className="mt-1 text-xs text-ink-2">
         Envío {soles(d.deliveryFeeSnapshot)} · {o ? orderStatusLabel[o.status] : ''} {d.dispatchedAt ? `· salió ${shortTime(d.dispatchedAt)}` : ''}

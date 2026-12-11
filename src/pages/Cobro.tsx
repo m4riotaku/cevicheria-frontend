@@ -69,7 +69,16 @@ export default function Cobro() {
     ;(async () => {
       try {
         let current = bill
-        if (!current) current = await api.post<Bill>('/billing/bills', { businessId: b, branchId: br, orderId, customerId: null, number: 1, name: `Pedido ${o.number}` })
+        if (!current) {
+          try {
+            current = await api.post<Bill>('/billing/bills', { businessId: b, branchId: br, orderId, customerId: null, number: 1, name: `Pedido ${o.number}` })
+          } catch (e) {
+            // Otro equipo abrió el cobro a la vez: se usa la cuenta que ya creó.
+            if (!(e instanceof ApiError) || e.status !== 409) throw e
+            current = (await api.get<Bill[]>('/billing/bills', { businessId: b, branchId: br })).find((x) => x.orderId === orderId && x.status !== 'ANULADA') ?? null
+            if (!current) throw e
+          }
+        }
         if (current.status === 'ABIERTA') {
           const existing = await api.get<BillItem[]>(`/billing/bills/${current.id}/items`, { businessId: b, branchId: br })
           for (const it of live) {
@@ -567,7 +576,7 @@ function ReceiptForm({ bill, order, items }: { bill: Bill; order: Order; items: 
                   </Select>
                 )}
               </Field>
-              <Field label={needsId ? 'Número (obligatorio)' : 'Número (opcional)'} hint={needsId ? `Boleta mayor a S/ ${BOLETA_ID_THRESHOLD}` : undefined}>{(id) => <Input id={id} value={doc} onChange={(e) => changeDoc(e.target.value)} inputMode="numeric" />}</Field>
+              <Field label={needsId ? 'Número (obligatorio)' : 'Número (opcional)'} hint={needsId ? `Boleta mayor a S/ ${BOLETA_ID_THRESHOLD}` : undefined}>{(id) => <Input id={id} value={doc} onChange={(e) => changeDoc(e.target.value)} inputMode={docType === 'DNI' ? 'numeric' : 'text'} maxLength={docType === 'DNI' ? 8 : 12} />}</Field>
             </div>
           ) : (
             <Field label="RUC">{(id) => <Input id={id} value={doc} onChange={(e) => changeDoc(e.target.value)} inputMode="numeric" maxLength={11} />}</Field>

@@ -26,7 +26,7 @@ export default function Inventario() {
   }, {invalidate:[['ingredients']],success:'Insumo creado',onSuccess:() => {setAdding(false);setName('')}})
   const [waste, setWaste] = useState(false)
   const balances = useQuery({ queryKey: ['balances', b, br], queryFn: () => api.get<InventoryBalance[]>(`/inventory-balances/branch/${br}`, { businessId: b }) })
-  const list = [...(balances.data ?? [])].sort((x, y) => Number(x.quantity) - Number(y.quantity))
+  const list = [...(balances.data ?? [])].sort((x, y) => urgency(x) - urgency(y) || x.ingredient.name.localeCompare(y.ingredient.name, 'es'))
   const low = list.filter((x) => Number(x.quantity) <= Number(x.minimumStock))
   const maxQty = Math.max(1, ...list.map((x) => Number(x.quantity)))
   const value = list.reduce((t, x) => t + Number(x.quantity) * Number(x.averageCost), 0)
@@ -51,7 +51,7 @@ export default function Inventario() {
       />
       {low.length > 0 && (
         <div className="mb-5 rounded-lg border border-chicha/30 bg-chicha-bg px-4 py-3 text-sm text-chicha-ink">
-          <b>{low.length} insumos</b> en o bajo el stock mínimo: {low.slice(0, 5).map((x) => x.ingredient.name).join(', ')}
+          <b>{low.length} {low.length === 1 ? 'insumo' : 'insumos'}</b> en o bajo el stock mínimo: {low.slice(0, 5).map((x) => x.ingredient.name).join(', ')}
           {low.length > 5 ? '…' : ''}
         </div>
       )}
@@ -118,6 +118,13 @@ export default function Inventario() {
  * y el color pasa de rojo (agotado o bajo el mínimo) a amarillo (hasta 2 × mínimo) y verde (suficiente).
  */
 type Level = 'red' | 'yellow' | 'green'
+
+/** Lo agotado y lo más cercano a su mínimo va primero. */
+function urgency(x: InventoryBalance) {
+  const qty = Number(x.quantity)
+  const min = Number(x.minimumStock)
+  return qty <= 0 ? 0 : min > 0 ? qty / min : Number.MAX_SAFE_INTEGER
+}
 
 function unitLabel(unit?: string) {
   return unit === 'UND' || unit === 'UNIT' ? 'u.' : unit === 'KG' ? 'kg' : unit === 'L' ? 'L' : (unit ?? '').toLowerCase()
@@ -258,7 +265,7 @@ function StockDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         </div>
         <Field label={`Cantidad${ingredient ? ` (${ingredient.baseUnit})` : ''}`}>{(id) => <Input id={id} type="number" min={0} step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} />}</Field>
         <Field label="Costo unitario (S/)">{(id) => <Input id={id} type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} />}</Field>
-        <Field label={needsDue ? 'Vence el' : 'Vence el (opcional)'} hint={badDue ? 'La fecha ya pasó.' : needsDue ? 'Insumo perecible: sin vencimiento no se puede aplicar FEFO.' : undefined}>
+        <Field label={needsDue ? 'Vence el' : 'Vence el (opcional)'} hint={badDue ? 'La fecha ya pasó.' : needsDue ? 'Es perecible: con la fecha se usa primero lo que vence antes.' : undefined}>
           {(id) => <Input id={id} type="date" min={today} value={due} onChange={(e) => setDue(e.target.value)} />}
         </Field>
       </div>
@@ -281,7 +288,7 @@ function WasteDialog({ open, onClose, balances }: { open: boolean; onClose: () =
       else acc.push({ id: x.ingredient.id, name: x.ingredient.name, unit: x.ingredient.baseUnit, qty: Number(x.quantity) })
       return acc
     }, [])
-    .sort((x, y) => x.name.localeCompare(y.name))
+    .sort((x, y) => x.name.localeCompare(y.name, 'es'))
   const chosen = options.find((o) => String(o.id) === ing)
   const tooMuch = !!chosen && Number(qty) > chosen.qty
   const act = useAction(

@@ -128,7 +128,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
         )}
         {channel !== 'MESA' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={channel === 'LLEVAR' ? 'Quién recoge' : 'Cliente'}>{(id) => <Input id={id} value={contact} onChange={(e) => { setContact(e.target.value); setCustomerId(null) }} />}</Field>
+            <Field label={channel === 'LLEVAR' ? 'Quién recoge' : 'Cliente'}>{(id) => <Input id={id} maxLength={150} value={contact} onChange={(e) => { setContact(e.target.value); setCustomerId(null) }} />}</Field>
             <Field label="Teléfono">{(id) => <Input id={id} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
             {channel === 'DELIVERY' && (
               <Field label="Dirección de entrega" className="sm:col-span-2">
@@ -154,7 +154,7 @@ export default function NewOrder({ open, onClose, table, channel: initial = 'MES
             Pide solo los datos necesarios para entregar el pedido. Se usan para esta atención (Ley N.° 29733).
           </p>
         )}
-        <Field label="Notas">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alergias, cumpleaños, etc." />}</Field>
+        <Field label="Notas">{(id) => <Textarea id={id} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Alergias, cumpleaños, etc." />}</Field>
       </div>
     </Dialog>
   )

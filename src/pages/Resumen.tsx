@@ -62,7 +62,7 @@ export default function Resumen() {
         <Figure
           label={hasDates ? 'Ventas de hoy' : 'Ventas emitidas'}
           value={soles(sales)}
-          sub={`${issued.length} comprobantes${yesterday != null ? ` · ayer ${soles(yesterday)}` : ''}`}
+          sub={`${issued.length} ${issued.length === 1 ? 'comprobante' : 'comprobantes'}${yesterday != null ? ` · ayer ${soles(yesterday)}` : ''}`}
           accent
         />
         <Figure label="Pedidos en curso" value={String(inCourse.length)} sub={`${columns[3].list.length} por cobrar`} />
