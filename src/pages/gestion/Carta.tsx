@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Copy, Fish, Plus, Sparkles, X } from 'lucide-react'
+import { Check, Copy, Fish, Pencil, Plus, Sparkles, Tags, Trash2, X } from 'lucide-react'
 import { categoryIcon } from '../../components/Sea'
+import { CategoriesDialog } from '../../components/Categories'
+import { DeleteButton } from '../../components/DeleteButton'
+import { DishPhoto, PhotoField, photoOk, savePhoto, type PhotoDraft } from '../../components/DishPhoto'
 import { api } from '../../lib/api'
 import { useScope } from '../../lib/session'
 import { useAction, useAreas, useCategories, useMenu } from '../../lib/queries'
@@ -13,28 +16,33 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FilterBar, FilterSelect, matches, Pager, ResultCount, SearchInput, usePaged } from '../../components/Filters'
 
 const CHANNELS: SalesChannel[] = ['MESA', 'LLEVAR', 'DELIVERY']
+const CHANNEL_NAME: Record<SalesChannel, string> = { MESA: 'mesa', LLEVAR: 'para llevar', DELIVERY: 'delivery' }
+
+interface Row { product: BranchProduct['product']; area: BranchProduct['preparationArea']; byChannel: Partial<Record<SalesChannel, BranchProduct>> }
+const isOff = (r: Row) => r.product.active === false
 
 export default function Carta() {
   const menu = useMenu()
-  const [edit, setEdit] = useState<BranchProduct['product'] | null>(null)
+  const [edit, setEdit] = useState<Row | null>(null)
   const { b, br } = useScope()
   const branches = useQuery({ queryKey: ['my-branches', b], queryFn: () => api.get<Branch[]>('/branches', { businessId: b }) })
   const others = (branches.data ?? []).filter((x) => x.active && x.id !== br)
   const [copyOpen, setCopyOpen] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [seedOpen, setSeedOpen] = useState(false)
+  const [catsOpen, setCatsOpen] = useState(false)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('todas')
-  const [avail, setAvail] = useState<'todos' | 'si' | 'no'>('todos')
+  const [avail, setAvail] = useState<'todos' | 'si' | 'no' | 'off'>('todos')
 
   const rows = useMemo(() => {
-    const m = new Map<number, { product: BranchProduct['product']; area: string; byChannel: Partial<Record<SalesChannel, BranchProduct>> }>()
+    const m = new Map<number, Row>()
     for (const bp of menu.data ?? []) {
-      const r = m.get(bp.product.id) ?? { product: bp.product, area: bp.preparationArea?.name ?? '—', byChannel: {} }
+      const r = m.get(bp.product.id) ?? { product: bp.product, area: bp.preparationArea, byChannel: {} }
       r.byChannel[bp.salesChannel] = bp
       m.set(bp.product.id, r)
     }
-    return [...m.values()].sort((a, b) => (a.product.category?.name ?? '').localeCompare(b.product.category?.name ?? '', 'es') || a.product.name.localeCompare(b.product.name, 'es'))
+    return [...m.values()].sort((a, b) => Number(isOff(a)) - Number(isOff(b)) || (a.product.category?.name ?? '').localeCompare(b.product.category?.name ?? '', 'es') || a.product.name.localeCompare(b.product.name, 'es'))
   }, [menu.data])
   const catNames = useMemo(() => [...new Set(rows.map((r) => r.product.category?.name ?? 'Sin categoría'))], [rows])
   const shown = useMemo(
@@ -42,9 +50,10 @@ export default function Carta() {
       rows.filter((r) => {
         if (cat !== 'todas' && (r.product.category?.name ?? 'Sin categoría') !== cat) return false
         const blocked = Object.values(r.byChannel).every((bp) => bp?.blocked)
-        if (avail === 'si' && blocked) return false
-        if (avail === 'no' && !blocked) return false
-        return matches(q, r.product.name, r.product.category?.name, r.area, r.product.code)
+        if (avail === 'off' && !isOff(r)) return false
+        if (avail === 'si' && (blocked || isOff(r))) return false
+        if (avail === 'no' && (!blocked || isOff(r))) return false
+        return matches(q, r.product.name, r.product.category?.name, r.area?.name, r.product.code)
       }),
     [rows, q, cat, avail],
   )
@@ -54,7 +63,7 @@ export default function Carta() {
     <>
       <PageHeader
         title="Carta y precios"
-        description="Cada plato tiene precio por canal y el área de cocina que lo prepara. Cambia un precio y presiona Enter."
+        description="Cada plato tiene precio por canal y el área de cocina que lo prepara. Cambia un precio y presiona Enter, o usa «Editar» para el nombre, la foto, la receta y lo demás."
         actions={
           <>
             {others.length > 0 && (
@@ -62,6 +71,9 @@ export default function Carta() {
                 Traer de otro local
               </Button>
             )}
+            <Button variant="secondary" icon={<Tags className="size-4" />} onClick={() => setCatsOpen(true)}>
+              Categorías
+            </Button>
             <Button variant="secondary" icon={<Sparkles className="size-4" />} onClick={() => setSeedOpen(true)}>
               Cargar carta base
             </Button>
@@ -76,9 +88,10 @@ export default function Carta() {
           <SearchInput value={q} onChange={setQ} placeholder="Buscar plato, categoría o área" />
           <FilterSelect label="Categoría" value={cat} onChange={setCat} options={[{ value: 'todas', label: 'Todas las categorías' }, ...catNames.map((c) => ({ value: c, label: c }))]} />
           <FilterSelect label="Disponibilidad" value={avail} onChange={setAvail} options={[
-            { value: 'todos', label: 'Disponibles y agotados' },
+            { value: 'todos', label: 'Todos los platos' },
             { value: 'si', label: 'Solo disponibles' },
-            { value: 'no', label: 'Solo agotados' },
+            { value: 'no', label: 'Solo bloqueados' },
+            { value: 'off', label: 'Solo desactivados' },
           ]} />
           <ResultCount shown={shown.length} total={rows.length} noun="platos" />
         </FilterBar>
@@ -103,19 +116,29 @@ export default function Carta() {
               <tr key={r.product.id}>
                 <td>
                   <div className="flex items-center gap-3">
-                    <CatIcon name={r.product.category?.name} />
+                    <DishPhoto url={r.product.imageUrl} className="size-9 shrink-0 rounded-full object-cover" fallback={<CatIcon name={r.product.category?.name} />} />
                     <div>
-                      <button className="text-left font-semibold text-cobalt" onClick={() => setEdit(r.product)}>{r.product.name} · Editar</button>
+                      <p className="font-semibold">{r.product.name}</p>
                       <p className="text-xs text-ink-3">{r.product.category?.name ?? 'Sin categoría'}</p>
+                      <Button size="sm" variant="secondary" className="mt-1.5" icon={<Pencil className="size-3.5" />} aria-label={`Editar ${r.product.name}`} onClick={() => setEdit(r)}>Editar</Button>
                     </div>
                   </div>
                 </td>
-                <td className="text-ink-2">{r.area}</td>
+                <td className="text-ink-2">
+                  {r.area?.name ?? '—'}
+                  {r.area?.active === false && <span className="block text-xs font-semibold text-chicha-ink">Área inactiva</span>}
+                </td>
                 {CHANNELS.map((c) => (
-                  <td key={c}>{r.byChannel[c] ? <PriceCell bp={r.byChannel[c]!} /> : <AddPrice like={Object.values(r.byChannel)[0]!} channel={c} />}</td>
+                  <td key={c}>{r.byChannel[c] ? <PriceCell key={r.byChannel[c]!.price} bp={r.byChannel[c]!} last={Object.keys(r.byChannel).length === 1} /> : <AddPrice like={Object.values(r.byChannel)[0]!} channel={c} />}</td>
                 ))}
                 <td>
-                  <AvailToggle list={Object.values(r.byChannel) as BranchProduct[]} />
+                  {isOff(r) ? (
+                    <Badge>Desactivado</Badge>
+                  ) : r.area?.active === false ? (
+                    <Badge tone="chicha">No se vende</Badge>
+                  ) : (
+                    <AvailToggle list={Object.values(r.byChannel) as BranchProduct[]} />
+                  )}
                 </td>
               </tr>
             ))}
@@ -124,7 +147,8 @@ export default function Carta() {
           </>
         )}
       </Panel>
-      {edit && <EditDish key={edit.id} product={edit} onClose={() => setEdit(null)} />}
+      {edit && <EditDish key={edit.product.id} product={edit.product} area={edit.area} onClose={() => setEdit(null)} />}
+      <CategoriesDialog type="PRODUCTO" open={catsOpen} onClose={() => setCatsOpen(false)} />
       <CopyMenu open={copyOpen} onClose={() => setCopyOpen(false)} branches={others} />
       <NewDish open={newOpen} onClose={() => setNewOpen(false)} />
       <SeedMenu open={seedOpen} onClose={() => setSeedOpen(false)} />
@@ -152,10 +176,15 @@ function bpBody(bp: BranchProduct, patch: Partial<BranchProduct>) {
   }
 }
 
-function PriceCell({ bp }: { bp: BranchProduct }) {
+/** Vacío no es gratis: borrar el precio ofrece dejar de vender el plato en ese canal. */
+function PriceCell({ bp, last }: { bp: BranchProduct; last: boolean }) {
+  const { b } = useScope()
   const [v, setV] = useState(String(bp.price))
   const save = useAction((price: number) => api.put(`/branch-products/${bp.id}`, bpBody(bp, { price })), { invalidate: [['menu']], success: 'Precio actualizado' })
-  const dirty = Number(v) !== Number(bp.price)
+  const channel = CHANNEL_NAME[bp.salesChannel]
+  const drop = useAction(() => api.del(`/branch-products/${bp.id}`, { businessId: b }), { invalidate: [['menu']], success: `El plato ya no se vende en ${channel}` })
+  const empty = v.trim() === ''
+  const dirty = !empty && Number(v) !== Number(bp.price)
   return (
     <form
       className="flex items-center gap-1"
@@ -165,7 +194,12 @@ function PriceCell({ bp }: { bp: BranchProduct }) {
       }}
     >
       <span className="text-sm text-ink-3">S/</span>
-      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.5" min={0} className="num h-9 w-24 px-2" aria-label={`Precio ${bp.salesChannel}`} />
+      <Input value={v} onChange={(e) => setV(e.target.value)} type="number" step="0.5" min={0} className="num h-9 w-24 px-2" aria-label={`Precio ${bp.salesChannel}`} onBlur={() => empty && last && setV(String(bp.price))} />
+      {empty && !last && (
+        <button type="button" disabled={drop.isPending} onClick={() => drop.mutate(undefined)} className="grid size-8 place-items-center rounded-sm bg-chicha-bg text-chicha-ink" aria-label={`Dejar de vender en ${channel}`} title={`Dejar de vender en ${channel}`}>
+          <Trash2 className="size-4" />
+        </button>
+      )}
       {dirty && (
         <button type="submit" className="grid size-8 place-items-center rounded-sm bg-cobalt text-white" aria-label="Guardar precio">
           <Check className="size-4" />
@@ -251,10 +285,12 @@ function RecipeFields({ parts, onChange, extra = [] }: { parts: PartRow[]; onCha
 
 interface RecipePart { ingredientId: number; name: string; baseUnit: string; quantity: number }
 
-function EditDish({ product, onClose }: { product: BranchProduct['product']; onClose: () => void }) {
+function EditDish({ product, area, onClose }: { product: BranchProduct['product']; area: BranchProduct['preparationArea']; onClose: () => void }) {
   const { b, br } = useScope()
   const cats = useCategories()
-  const [f, setF] = useState({ name: product.name, categoryId: product.category?.id ?? 0, active: product.active !== false })
+  const areas = useAreas()
+  const [f, setF] = useState({ name: product.name, categoryId: product.category?.id ?? 0, active: product.active !== false, description: product.description ?? '', areaId: area?.id ?? 0 })
+  const [photo, setPhoto] = useState<PhotoDraft>({ url: product.imageUrl ?? '', file: null })
   const withRecipe = product.type === 'PREPARADO'
   const recipe = useQuery({
     queryKey: ['recipe', b, product.id], enabled: withRecipe, staleTime: 0, gcTime: 0,
@@ -266,11 +302,15 @@ function EditDish({ product, onClose }: { product: BranchProduct['product']; onC
   const changed = draft !== null && JSON.stringify(draft) !== JSON.stringify(stored)
   const save = useAction(
     async () => {
-      // La receta va primero: si algo no es válido, no se guarda nada.
-      if (changed) await api.put(`/menu/dishes/${product.id}/recipe`, { businessId: b, branchId: br, parts: parts.map((p) => ({ ingredientId: Number(p.id), quantity: Number(p.qty) })) })
-      await api.put(`/products/${product.id}`, { name: f.name.trim(), categoryId: f.categoryId, active: f.active })
+      const imageUrl = await savePhoto(b, br, photo)
+      if (photo.file) setPhoto({ url: imageUrl, file: null })
+      // Va todo en una sola operación: si algo no es válido, no se guarda nada.
+      await api.put(`/menu/dishes/${product.id}`, {
+        businessId: b, branchId: br, name: f.name.trim(), categoryId: f.categoryId, active: f.active, description: f.description.trim(), imageUrl, areaId: f.areaId || null,
+        parts: changed ? parts.map((p) => ({ ingredientId: Number(p.id), quantity: Number(p.qty) })) : null,
+      })
     },
-    { invalidate: [['menu'], ['recipe']], success: changed ? 'Plato y receta actualizados' : 'Plato actualizado', onSuccess: onClose },
+    { invalidate: [['menu'], ['recipe']], success: 'Plato actualizado', onSuccess: onClose },
   )
   return (
     <Dialog
@@ -280,8 +320,11 @@ function EditDish({ product, onClose }: { product: BranchProduct['product']; onC
       width="max-w-2xl"
       footer={
         <>
+          <span className="mr-auto">
+            <DeleteButton what={product.name} run={() => api.del(`/menu/dishes/${product.id}`, { businessId: b, branchId: br })} invalidate={[['menu']]} onDone={onClose} />
+          </span>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!f.name.trim() || !f.categoryId || (changed && !partsOk(parts))} loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar</Button>
+          <Button disabled={!f.name.trim() || !f.categoryId || !photoOk(photo) || (changed && !partsOk(parts))} loading={save.isPending} onClick={() => save.mutate(undefined)}>Guardar</Button>
         </>
       }
     >
@@ -291,18 +334,28 @@ function EditDish({ product, onClose }: { product: BranchProduct['product']; onC
           {(id) => (
             <Select id={id} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: Number(e.target.value) })}>
               <option value={0}>Elige categoría</option>
-              {cats.data?.filter((c) => c.active && c.type === 'PRODUCTO').map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}
+              {cats.data?.filter((c) => (c.active || c.id === product.category?.id) && c.type === 'PRODUCTO').map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}
             </Select>
           )}
         </Field>
-        <label className="flex gap-2 sm:col-span-2">
-          <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-          Activo en la carta del negocio
+        <Field label="Área de preparación en este local">
+          {(id) => (
+            <Select id={id} value={f.areaId} onChange={(e) => setF({ ...f, areaId: Number(e.target.value) })}>
+              {!f.areaId && <option value={0}>Elige un área</option>}
+              {(areas.data ?? []).filter((a) => a.active || a.id === area?.id).map((a) => <option key={a.id} value={a.id}>{a.name}{a.active ? '' : ' · inactiva'}</option>)}
+            </Select>
+          )}
+        </Field>
+        <label className="flex items-center gap-2 sm:pt-7">
+          <input type="checkbox" className="size-4" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
+          Activo: se puede vender
         </label>
+        <Field label="Descripción" className="sm:col-span-2">{(id) => <Textarea id={id} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />}</Field>
+        <PhotoField className="sm:col-span-2" value={photo} onChange={setPhoto} />
         {withRecipe && (recipe.isLoading ? <Spinner /> : recipe.isError ? <div className="sm:col-span-2"><ErrorNote error={recipe.error} /></div> : (
           <>
             <RecipeFields parts={parts} onChange={setDraft} extra={(recipe.data ?? []).map((x) => ({ id: x.ingredientId, name: x.name, baseUnit: x.baseUnit }))} />
-            <p className="text-sm text-ink-3 sm:col-span-2">El cambio vale para todos tus locales y para los pedidos nuevos; los ya tomados no cambian.</p>
+            <p className="text-sm text-ink-3 sm:col-span-2">Los cambios valen para todos tus locales, salvo el área. Los pedidos ya tomados no cambian.</p>
           </>
         ))}
       </div>
@@ -354,7 +407,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [cat, setCat] = useState('')
   const [newCat, setNewCat] = useState('')
   const [desc, setDesc] = useState('')
-  const [img, setImg] = useState('')
+  const [photo, setPhoto] = useState<PhotoDraft>({ url: '', file: null })
   const [area, setArea] = useState('')
   const [prices, setPrices] = useState<Record<SalesChannel, string>>({ MESA: '', LLEVAR: '', DELIVERY: '' })
   const [parts, setParts] = useState([{id: '', qty: '1'}])
@@ -365,10 +418,12 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   const act = useAction(
     async () => {
+      const imageUrl = await savePhoto(b, br, photo)
+      if (photo.file) setPhoto({ url: imageUrl, file: null })
       await api.post('/menu/dishes', {
         businessId: b, branchId: br, name: name.trim(), code: 'P' + crypto.randomUUID().slice(0, 12),
         categoryId: cat ? Number(cat) : null, categoryName: newCat.trim(), areaId: Number(areaId),
-        description: desc.trim() || null, imageUrl: img.trim() || null,
+        description: desc.trim() || null, imageUrl: imageUrl || null,
         parts: parts.map(p => ({ingredientId: Number(p.id), quantity: Number(p.qty)})),
         prices: Object.fromEntries(CHANNELS.filter(c => prices[c] !== '').map(c => [c, Number(prices[c])]))
       })
@@ -381,14 +436,14 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
         setName('')
         setParts([{id: '', qty: '1'}])
         setDesc('')
-        setImg('')
+        setPhoto({ url: '', file: null })
         setPrices({ MESA: '', LLEVAR: '', DELIVERY: '' })
         onClose()
       },
     },
   )
 
-  const valid = partsOk(parts) && name.trim() && areaId && CHANNELS.some((c) => prices[c] !== '' && Number(prices[c]) >= 0) && (cat || newCat.trim())
+  const valid = photoOk(photo) && partsOk(parts) && name.trim() && areaId && CHANNELS.some((c) => prices[c] !== '' && Number(prices[c]) >= 0) && (cat || newCat.trim())
 
   return (
     <Dialog
@@ -464,7 +519,7 @@ function NewDish({ open, onClose }: { open: boolean; onClose: () => void }) {
           ))}
         </div>
         <Field label="Descripción" className="sm:col-span-2">{(id) => <Textarea id={id} value={desc} onChange={(e) => setDesc(e.target.value)} />}</Field>
-        <Field label="URL de foto (opcional)">{(id) => <Input id={id} value={img} onChange={(e) => setImg(e.target.value)} placeholder="https://…" />}</Field>
+        <PhotoField className="sm:col-span-2" value={photo} onChange={setPhoto} />
         <RecipeFields parts={parts} onChange={setParts} />
       </div>
     </Dialog>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, Bike, ChefHat, Minus, Plus, Search, Send, Trash2, Wallet, XCircle, Check, Waves, Fish } from 'lucide-react'
 import { categoryIcon } from '../components/Sea'
+import { DishPhoto } from '../components/DishPhoto'
 import { matches } from '../components/Filters'
 import { api } from '../lib/api'
 import { useScope, useSession } from '../lib/session'
@@ -298,7 +299,7 @@ function MenuPicker({ orderId, channel }: { orderId: number; channel: string }) 
             disabled={add.isPending && pending === p.id}
             className="press group flex min-h-[132px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-left hover:border-cobalt hover:shadow-raise disabled:opacity-60"
           >
-            {p.product.imageUrl ? <img src={p.product.imageUrl} alt="" className="h-24 w-full object-cover" loading="lazy" /> : null}
+            <DishPhoto url={p.product.imageUrl} className="h-24 w-full object-cover" />
             <span className="flex flex-1 flex-col p-3.5">
               <span className="flex items-start justify-between gap-2">
                 <span className="font-semibold leading-snug">{p.product.name}</span>

@@ -41,7 +41,7 @@ export interface Product {
 export interface BranchProduct {
   id: number
   product: { id: number; name: string; code?: string; type?: ProductType; imageUrl?: string | null; description?: string | null; category?: Ref | null; active?: boolean }
-  preparationArea: { id: number; name: string } | null
+  preparationArea: { id: number; name: string; active?: boolean } | null
   salesChannel: SalesChannel
   price: Money
   visible: boolean
